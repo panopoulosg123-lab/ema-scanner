@@ -30,11 +30,11 @@ for row in data.get("rows", []):
             continue
     except (KeyError, ValueError, TypeError):
         continue
-    for timeframe, prefix in (("1D", ""), ("1W", "Weekly")):
-        cross = row.get(prefix + "Cross")
-        if cross not in ("Bullish crossover", "Bearish crossover"):
+    for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {})):
+        cross = values.get("Alert")
+        if cross not in ("LONG warning", "SHORT warning", "LONG confirmed", "SHORT confirmed"):
             continue
-        date = str(row.get(prefix + "Date", ""))
+        date = str(values.get("Date", ""))
         try:
             if (now.date() - datetime.fromisoformat(date).date()).days > (4 if timeframe == "1D" else 10):
                 continue
@@ -46,10 +46,10 @@ for row in data.get("rows", []):
 
 print(f"New EMA crossover alerts: {len(candidates)}")
 if candidates:
-    bullish = sorted((c for c in candidates if c[3] == "Bullish crossover"), key=lambda c: (c[2], c[1]["Ticker"]))
-    bearish = sorted((c for c in candidates if c[3] == "Bearish crossover"), key=lambda c: (c[2], c[1]["Ticker"]))
+    bullish = sorted((c for c in candidates if c[3].startswith("LONG")), key=lambda c: (c[2], c[1]["Ticker"]))
+    bearish = sorted((c for c in candidates if c[3].startswith("SHORT")), key=lambda c: (c[2], c[1]["Ticker"]))
     lines = [
-        "📊 EMA 8/21 — Νέες διασταυρώσεις 1D / 1W",
+        "📊 EMA 8/21 + SMA 50 — Νέα σήματα 1D / 1W",
         f"🟢 LONG: {len(bullish)} | 🔴 SHORT: {len(bearish)}",
         "",
     ]
@@ -62,8 +62,8 @@ if candidates:
         if len("\n".join(lines + [heading])) > 3650:
             break
         lines.append(heading)
-        for _, row, timeframe, _, date in rows:
-            entry = f"• [{timeframe}] {row['Ticker']} — {row['Name']} ({date})"
+        for _, row, timeframe, signal, date in rows:
+            entry = f"• [{timeframe}] {row['Ticker']} — {row['Name']} — {signal} ({date})"
             if len("\n".join(lines + [entry])) > 3650:
                 break
             lines.append(entry)
