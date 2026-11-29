@@ -53,11 +53,44 @@ def expanded_universe():
     # Stable ordering ensures cursor progress across hourly scans.
     return sorted(items, key=lambda item: (item[0], item[2]))
 
+def indicators(close):
+    if len(close) < 51:
+        return None
+    e8 = close.ewm(span=8, adjust=False).mean()
+    e21 = close.ewm(span=21, adjust=False).mean()
+    sma = close.rolling(50).mean()
+    a, b, c = float(e8.iloc[-1]), float(e21.iloc[-1]), float(sma.iloc[-1])
+    price = float(close.iloc[-1])
+    if price <= 0 or b == 0:
+        return None
+    delta = a - b
+    prior = float(e8.iloc[-2] - e21.iloc[-2])
+    spread = (max(a,b,c)-min(a,b,c))/price*100
+    old = [float(e8.iloc[-2]), float(e21.iloc[-2]), float(sma.iloc[-2])]
+    old_spread = (max(old)-min(old))/float(close.iloc[-2])*100
+    long_ok = c < min(a,b) and c > old[2] and old[2] < min(old[:2])
+    short_ok = c > max(a,b) and c < old[2] and old[2] > max(old[:2])
+    cross = "Bullish crossover" if prior <= 0 < delta else "Bearish crossover" if prior >= 0 > delta else "—"
+    alert = None
+    if spread <= 1:
+        if long_ok and cross == "Bullish crossover":
+            alert = "LONG confirmed"
+        elif short_ok and cross == "Bearish crossover":
+            alert = "SHORT confirmed"
+        elif spread < old_spread and abs(delta) < abs(prior):
+            if long_ok and delta < 0 and a > old[0] and old[0] <= float(e8.iloc[-3]):
+                alert = "LONG warning"
+            elif short_ok and delta > 0 and a < old[0] and old[0] >= float(e8.iloc[-3]):
+                alert = "SHORT warning"
+    return {"Price":price,"EMA8":a,"EMA21":b,"SMA50":c,"Spread":spread,
+            "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
+            "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
+
 def fetch_one(item):
     market, name, ticker = item
     for attempt in range(2):
         try:
-            frame = yf.download(ticker, period="1y", interval="1d", auto_adjust=True, progress=False, threads=False, timeout=15)
+            frame = yf.download(ticker, period="3y", interval="1d", auto_adjust=True, progress=False, threads=False, timeout=15)
             if frame.empty:
                 raise ValueError("empty")
             close = frame["Close"]
@@ -66,51 +99,14 @@ def fetch_one(item):
             close = close.dropna()
             if len(close) < 50:
                 raise ValueError("insufficient history")
-            # Weekly bars use Friday-ending weeks. Ignore the still-open week.
-            weekly = close.resample("W-FRI").last().dropna()
-            if len(weekly) and close.index[-1].date() < weekly.index[-1].date():
-                weekly = weekly.iloc[:-1]
-            weekly_result = {}
-            if len(weekly) >= 25:
-                w8 = weekly.ewm(span=8, adjust=False).mean()
-                w21 = weekly.ewm(span=21, adjust=False).mean()
-                wa, wb = float(w8.iloc[-1]), float(w21.iloc[-1])
-                wprior = float(w8.iloc[-2] - w21.iloc[-2])
-                wdelta = wa - wb
-                weekly_result = {
-                    "WeeklyEMA8": wa, "WeeklyEMA21": wb,
-                    "WeeklyDistance": abs(wdelta) / abs(wb) * 100,
-                    "WeeklyDirection": "LONG" if wdelta > 0 else "SHORT" if wdelta < 0 else "NEUTRAL",
-                    "WeeklyCross": "Bullish crossover" if wprior <= 0 < wdelta else "Bearish crossover" if wprior >= 0 > wdelta else "—",
-                    "WeeklyDate": str(weekly.index[-1].date())
-                }
-            e8 = close.ewm(span=8, adjust=False).mean()
-            e21 = close.ewm(span=21, adjust=False).mean()
-            a, b = float(e8.iloc[-1]), float(e21.iloc[-1])
-            distance = abs(a-b)/abs(b)*100
-            prior = float(e8.iloc[-2]-e21.iloc[-2])
-            delta = a-b
-            cross = "Bullish crossover" if prior <= 0 < delta else "Bearish crossover" if prior >= 0 > delta else "—"
-            # Weekly EMA on fully completed Friday-ending weeks only.
-            weekly = close.resample("W-FRI").last().dropna()
             today = datetime.now(timezone.utc).date()
-            this_friday = today + timedelta(days=(4 - today.weekday()) % 7)
-            # Do not use the current week's still-forming candle.
-            if today.weekday() <= 4:
-                weekly = weekly[weekly.index.date < this_friday]
-            if len(weekly) >= 22:
-                w8 = weekly.ewm(span=8, adjust=False).mean()
-                w21 = weekly.ewm(span=21, adjust=False).mean()
-                wa, wb = float(w8.iloc[-1]), float(w21.iloc[-1])
-                wprior = float(w8.iloc[-2] - w21.iloc[-2])
-                wdelta = wa - wb
-                wcross = "Bullish crossover" if wprior <= 0 < wdelta else "Bearish crossover" if wprior >= 0 > wdelta else "—"
-                weekly_result = {"EMA8": wa, "EMA21": wb, "Distance": abs(wdelta) / abs(wb) * 100,
-                                 "Direction": "LONG" if wdelta > 0 else "SHORT" if wdelta < 0 else "NEUTRAL",
-                                 "Cross": wcross, "Date": str(weekly.index[-1].date())}
-            else:
-                weekly_result = None
-            return {"Market":market,"Name":name,"Ticker":ticker,"Price":float(close.iloc[-1]),"EMA8":a,"EMA21":b,"Distance":distance,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL","Cross":cross,"Date":str(close.index[-1].date()),"Weekly":weekly_result}, None
+            close = close[close.index.date < today]
+            weekly = close.resample("W-FRI").last().dropna()
+            weekly = weekly[weekly.index.date < today]
+            daily = indicators(close)
+            if daily is None:
+                raise ValueError("insufficient completed history")
+            return {"Market": market, "Name": name, "Ticker": ticker, **daily, "Weekly": indicators(weekly)}, None
         except Exception as exc:
             if attempt == 0:
                 time.sleep(1)
