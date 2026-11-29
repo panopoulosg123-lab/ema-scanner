@@ -23,7 +23,7 @@ jobs:
         env:
           SCAN_TARGET: '2000'
         run: python prepare_scan.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ema-manifest
           path: manifest/assets.json
@@ -53,7 +53,7 @@ jobs:
           SHARD_INDEX: ${{ matrix.shard }}
           SHARD_COUNT: '18'
         run: python worker.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ema-shard-${{ matrix.shard }}
