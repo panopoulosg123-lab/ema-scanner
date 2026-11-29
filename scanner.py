@@ -53,6 +53,64 @@ def expanded_universe():
     # Stable ordering ensures cursor progress across hourly scans.
     return sorted(items, key=lambda item: (item[0], item[2]))
 
+def breakout_signals(close, expansion=0.02, convergence=0.01, max_bars=52):
+    """Causal continuation candidate; one signal per crossover.
+    Defaults are research heuristics, not calibrated Elliott wave rules.
+    """
+    a = close.ewm(span=8, adjust=False).mean()
+    b = close.ewm(span=21, adjust=False).mean()
+    c = close.rolling(50).mean()
+    out = pd.Series(None, index=close.index, dtype=object)
+    direction = phase = 0
+    origin = None
+    cross_i = 0
+    for i in range(50, len(close)):
+        price = close.iloc[i]
+        d, prev = a.iloc[i]-b.iloc[i], a.iloc[i-1]-b.iloc[i-1]
+        if not all(pd.notna(v) for v in (price, d, prev, c.iloc[i])) or price <= 0:
+            direction = phase = 0
+            continue
+        if (prev <= 0 < d) or (prev >= 0 > d):
+            direction, phase = (1 if d > 0 else -1), 1
+            cross_i = i
+            # Close-based proxy for wave origin, not a confirmed Elliott pivot.
+            window = close.iloc[max(0, i-21):i+1]
+            origin = window.min() if direction > 0 else window.max()
+        if not phase:
+            continue
+        if (direction*d <= 0 or i-cross_i > max_bars
+                or direction*(price-origin) < 0):
+            direction = phase = 0
+            continue
+        ordered = direction*(b.iloc[i]-c.iloc[i]) > 0
+        spread = abs(a.iloc[i]-c.iloc[i])/price
+        if phase == 1:
+            if ordered and spread >= expansion:
+                phase = 2
+            continue
+        if not ordered:
+            direction = phase = 0
+            continue
+        if phase == 2:
+            old_spread = abs(a.iloc[i-1]-c.iloc[i-1])/close.iloc[i-1]
+            if spread <= convergence and spread < old_spread and abs(d) < abs(prev):
+                phase = 3
+            continue
+        if spread > convergence:
+            phase = 2
+            continue
+        # Require directional slopes of both fast averages and non-opposing SMA.
+        slopes_ok = (direction*(a.iloc[i]-a.iloc[i-1]) > 0
+                     and direction*(b.iloc[i]-b.iloc[i-1]) > 0
+                     and direction*(c.iloc[i]-c.iloc[i-1]) >= 0)
+        if (slopes_ok and direction*(price-a.iloc[i]) > 0
+                and direction*(close.iloc[i-1]-a.iloc[i-1]) <= 0
+                and direction*(price-close.iloc[i-1]) > 0):
+            out.iloc[i] = ("LONG" if direction > 0 else "SHORT") + " WAVE 3 BREAKOUT"
+            direction = phase = 0
+    return out
+
+
 def indicators(close):
     if len(close) < 51:
         return None
@@ -103,6 +161,9 @@ def indicators(close):
                     if i == len(close)-1:
                         alert = label + " WAVE 3 EXPANSION"
                     armed = False
+    breakout = breakout_signals(close).iloc[-1]
+    if breakout is not None:
+        alert = breakout
     return {"Price":price,"EMA8":a,"EMA21":b,"SMA50":c,"Spread":spread,
             "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
             "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
