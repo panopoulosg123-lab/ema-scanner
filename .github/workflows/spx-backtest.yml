@@ -1,0 +1,34 @@
+name: SPX weekly backtest
+on:
+  push:
+    branches: [wave3-breakout-test]
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas yfinance
+      - run: |
+          python - <<'PY'
+          import ast, pandas as pd, yfinance as yf
+          tree=ast.parse(open('scanner.py').read())
+          fn=next(n for n in tree.body if isinstance(n,ast.FunctionDef) and n.name=='breakout_signals')
+          exec(compile(ast.Module(body=[fn],type_ignores=[]),'scanner.py','exec'))
+          raw=yf.download('^GSPC',start='2004-11-29',end='2026-11-29',auto_adjust=False,progress=False)
+          if raw.empty: raise RuntimeError('No historical data')
+          close=raw['Close'].squeeze().resample('W-FRI').last().dropna()
+          op=raw['Open'].squeeze().resample('W-FRI').first().reindex(close.index)
+          signals=breakout_signals(close)
+          print('DATA',len(close),close.index.min(),close.index.max())
+          for side in ['LONG','SHORT']:
+              ids=[i for i,s in enumerate(signals) if isinstance(s,str) and s.startswith(side) and close.index[i]>=pd.Timestamp('2006-11-29')]
+              print(side,'signals',len(ids))
+              for h in [1,2,4,8,12]:
+                  r=pd.Series([(close.iloc[i+h]/op.iloc[i+1]-1)*(1 if side=='LONG' else -1)*100 for i in ids if i+h<len(close)],dtype=float)
+                  print(side,h,'weeks',len(r),'mean_pct',r.mean(),'win_pct',(r>0).mean()*100)
+          PY
