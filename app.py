@@ -7,7 +7,7 @@ import streamlit as st
 from scanner import UNIVERSES, scan
 
 st.set_page_config(page_title="EMA 8/21 Scanner", layout="wide")
-st.title("EMA 8/21 Scanner")
+st.title("EMA 8/21 + SMA 50 Scanner")
 st.caption("Daily / Weekly · EMA 8/21 · hourly cloud snapshots · Yahoo Finance data may be delayed")
 SNAPSHOT_URL = "https://raw.githubusercontent.com/panopoulosg123-lab/ema-scanner/main/data/latest.json"
 
@@ -62,13 +62,16 @@ else:
         df = pd.DataFrame(data["rows"])
         df = df[df.Market.isin(categories)].copy()
         if timeframe == "Εβδομαδιαίο (1W)":
-            df = df.dropna(subset=["WeeklyEMA8", "WeeklyEMA21", "WeeklyDistance", "WeeklyDirection"])
-            df["EMA8"] = df["WeeklyEMA8"]
-            df["EMA21"] = df["WeeklyEMA21"]
-            df["Distance"] = df["WeeklyDistance"]
-            df["Direction"] = df["WeeklyDirection"]
-            df["Cross"] = df["WeeklyCross"]
-            df["Date"] = df["WeeklyDate"]
+            rows = []
+            for row in df.to_dict("records"):
+                weekly = row.get("Weekly")
+                if isinstance(weekly, dict):
+                    rows.append({**row, **weekly})
+            df = pd.DataFrame(rows, columns=list(dict.fromkeys(list(df.columns) + ["SMA50", "Spread", "Alert"])))
+        for col in ("SMA50", "Spread", "Alert"):
+            if col not in df:
+                df[col] = None
+        df = df.drop(columns=["Weekly"], errors="ignore")
         if direction != "ALL":
             df = df[df.Direction == direction]
         df = df.sort_values("Distance")
