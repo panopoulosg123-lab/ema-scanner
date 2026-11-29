@@ -32,7 +32,7 @@ for row in data.get("rows", []):
         continue
     for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {})):
         cross = values.get("Alert")
-        if cross not in ("LONG warning", "SHORT warning", "LONG confirmed", "SHORT confirmed", "LONG WAVE 3 EXPANSION", "SHORT WAVE 3 EXPANSION"):
+        if cross not in ("LONG WAVE 3 BREAKOUT", "SHORT WAVE 3 BREAKOUT"):
             continue
         date = str(values.get("Date", ""))
         try:
@@ -44,12 +44,12 @@ for row in data.get("rows", []):
         if key not in sent:
             candidates.append((key, row, timeframe, cross, date))
 
-print(f"New EMA crossover alerts: {len(candidates)}")
+print(f"New Wave 3 breakout alerts: {len(candidates)}")
 if candidates:
     bullish = sorted((c for c in candidates if c[3].startswith("LONG")), key=lambda c: (c[2], c[1]["Ticker"]))
     bearish = sorted((c for c in candidates if c[3].startswith("SHORT")), key=lambda c: (c[2], c[1]["Ticker"]))
     lines = [
-        "📊 EMA 8/21 + SMA 50 — Νέα σήματα 1D / 1W",
+        "📊 EMA 8/21 + SMA 50 — WAVE 3 BREAKOUT — 1D / 1W",
         f"🟢 LONG: {len(bullish)} | 🔴 SHORT: {len(bearish)}",
         "",
     ]
@@ -70,7 +70,7 @@ if candidates:
             shown += 1
         lines.append("")
     if shown < len(candidates):
-        lines.append(f"…και {len(candidates) - shown} ακόμη διασταυρώσεις.")
+        lines.append(f"…και {len(candidates) - shown} ακόμη σήματα BREAKOUT.")
     lines.append("Δεν αποτελεί επενδυτική σύσταση.")
     message = "\n".join(lines)
     payload = urlencode({"chat_id": chat_id, "text": message}).encode("utf-8")
@@ -85,9 +85,9 @@ if candidates:
         raise SystemExit("Telegram notification failed; alerts remain eligible for retry")
     for key, row, timeframe, cross, date in candidates:
         sent[key] = date
-    print(f"Telegram: sent one digest for {len(candidates)} new crossovers")
+    print(f"Telegram: sent one digest for {len(candidates)} new breakouts")
 else:
-    print("Telegram: no new crossovers; no message sent")
+    print("Telegram: no new breakouts; no message sent")
 
 state_path.parent.mkdir(exist_ok=True)
 state_path.write_text(json.dumps({"sent": sent}, ensure_ascii=False, indent=2), encoding="utf-8")
