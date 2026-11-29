@@ -37,3 +37,17 @@ class SecurityEngine:
     def snapshot(self):
         with self.lock:
             return dict(self.counts), list(self.events)
+
+    def decoy(self):
+        with self.lock:
+            self.record("decoy_access")
+
+    def alert_due(self):
+        with self.lock:
+            now = self.clock()
+            total = sum(self.counts[k] for k in ("scan_limited", "refresh_limited", "decoy_access"))
+            if total < 5 or total == self.last.get("alert_count") or now - self.last.get("alert", float("-inf")) < 900:
+                return False
+            self.last["alert"] = now
+            self.last["alert_count"] = total
+            return True
