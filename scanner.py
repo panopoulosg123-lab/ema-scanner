@@ -82,6 +82,27 @@ def indicators(close):
                 alert = "LONG warning"
             elif short_ok and delta > 0 and a < old[0] and old[0] >= float(e8.iloc[-3]):
                 alert = "SHORT warning"
+    # Expansion is a one-time follow-up to a qualified crossover.
+    # Replay only completed bars; no future observations are used.
+    if alert is None:
+        for sign, label in ((1, "LONG"), (-1, "SHORT")):
+            armed = False
+            for i in range(max(50, len(close)-11), len(close)):
+                x, y, z = float(e8.iloc[i]), float(e21.iloc[i]), float(sma.iloc[i])
+                p, q, r = float(e8.iloc[i-1]), float(e21.iloc[i-1]), float(sma.iloc[i-1])
+                ordered = sign*(x-y)>0 and sign*(y-z)>0
+                if not ordered:
+                    armed = False
+                    continue
+                if sign*(p-q)<=0:
+                    armed = (sign*(p-r)>0 and sign*(q-r)>0
+                             and sign*(z-r)>0 and float(close.iloc[i])>0
+                             and (max(x,y,z)-min(x,y,z))/float(close.iloc[i])<=0.01)
+                    continue
+                if armed and sign*(x-p)>0 and sign*(y-q)>0 and sign*(z-r)>=0 and sign*((x-z)-(p-r))>0 and sign*((y-z)-(q-r))>0 and sign*((x-y)-(p-q))>0:
+                    if i == len(close)-1:
+                        alert = label + " WAVE 3 EXPANSION"
+                    armed = False
     return {"Price":price,"EMA8":a,"EMA21":b,"SMA50":c,"Spread":spread,
             "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
             "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
