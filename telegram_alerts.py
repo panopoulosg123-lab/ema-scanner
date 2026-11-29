@@ -32,7 +32,7 @@ for row in data.get("rows", []):
         continue
     for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {})):
         cross = values.get("Alert")
-        if cross not in ("LONG warning", "SHORT warning", "LONG confirmed", "SHORT confirmed"):
+        if cross not in ("LONG warning", "SHORT warning", "LONG confirmed", "SHORT confirmed", "LONG WAVE 3 EXPANSION", "SHORT WAVE 3 EXPANSION"):
             continue
         date = str(values.get("Date", ""))
         try:
