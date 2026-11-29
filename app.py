@@ -5,6 +5,11 @@ import pandas as pd
 import requests
 import streamlit as st
 from scanner import UNIVERSES, scan
+from security_engine import SecurityEngine
+
+@st.cache_resource
+def security_engine():
+    return SecurityEngine()
 
 st.set_page_config(page_title="EMA 8/21 Scanner", layout="wide")
 st.title("EMA 8/21 + SMA 50 Scanner")
@@ -35,11 +40,21 @@ show_all = st.checkbox("Εμφάνιση και assets εκτός ορίου", v
 force = st.button("Νέα σάρωση τώρα", type="primary")
 refresh = st.button("Ανανέωση αποθηκευμένων αποτελεσμάτων")
 
+guard = security_engine()
 if refresh:
-    load_snapshot.clear()
+    if guard.acquire("refresh", 120):
+        load_snapshot.clear()
+    else:
+        st.warning("Η ανανέωση περιορίζεται προσωρινά.")
+if force and not guard.acquire("scan", 900):
+    st.warning("Η νέα σάρωση περιορίζεται προσωρινά.")
+    force = False
 if force:
-    with st.spinner("Εκτελείται νέα σάρωση στον server…"):
-        data = scan(max_items=2000, previous=load_snapshot())
+    try:
+        with st.spinner("Εκτελείται νέα σάρωση στον server…"):
+            data = scan(max_items=2000, previous=load_snapshot())
+    finally:
+        guard.release_scan()
     if not data["rows"]:
         st.error("Η ζωντανή σάρωση απέτυχε. Δοκίμασε τα αποθηκευμένα αποτελέσματα.")
         data = load_snapshot()
