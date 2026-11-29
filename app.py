@@ -99,3 +99,30 @@ else:
         st.dataframe(visible,hide_index=True,use_container_width=True,column_config={"Distance":st.column_config.NumberColumn("EMA distance %",format="%.4f"),"EMA8":st.column_config.NumberColumn(format="%.4f"),"EMA21":st.column_config.NumberColumn(format="%.4f"),"Price":st.column_config.NumberColumn(format="%.4f")})
         st.download_button("Λήψη CSV",df.to_csv(index=False).encode("utf-8-sig"),"ema_scan.csv","text/csv")
         st.info("Οι προγραμματισμένες σαρώσεις καλύπτουν τμηματικά τη λίστα. Κάθε asset παραμένει στον πίνακα έως 48 ώρες από τον τελευταίο επιτυχημένο έλεγχο. Οι ενδείξεις MATCH/NEAR εμφανίζονται στην εφαρμογή, δεν αποστέλλονται ως push/email. LONG/SHORT είναι μόνο η σχετική θέση των EMA, όχι επενδυτική σύσταση.")
+
+# Decoy has no privileges, credentials, or external effects.
+if st.query_params.get("admin") == "preview" and not st.session_state.get("decoy_seen"):
+    guard.decoy()
+    st.session_state["decoy_seen"] = True
+    st.info("Preview unavailable.")
+
+# Only aggregate counts are exposed; no visitor identifiers are collected.
+with st.sidebar.expander("Security Dashboard"):
+    counts, _ = guard.snapshot()
+    st.write("Περιορισμένες σαρώσεις:", counts.get("scan_limited", 0))
+    st.write("Περιορισμένες ανανεώσεις:", counts.get("refresh_limited", 0))
+    st.write("Προσβάσεις δοκιμαστικού δολώματος:", counts.get("decoy_access", 0))
+    st.caption("Μετρητές τρέχουσας διεργασίας, όχι απόδειξη επίθεσης.")
+
+# Separate optional bot/chat, never use trading credentials.
+try:
+    token = st.secrets.get("SECURITY_TELEGRAM_BOT_TOKEN")
+    chat = st.secrets.get("SECURITY_TELEGRAM_CHAT_ID")
+    if token and chat and guard.alert_due():
+        requests.post(
+            f"https://api.telegram.org/bot{token}/sendMessage",
+            json={"chat_id": chat, "text": "EMA SECURITY: repeated limited operations or decoy access. Review dashboard."},
+            timeout=3,
+        ).raise_for_status()
+except Exception:
+    pass  # Alert delivery must not interrupt market data display.
