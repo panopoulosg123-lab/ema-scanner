@@ -53,6 +53,36 @@ def expanded_universe():
     # Stable ordering ensures cursor progress across hourly scans.
     return sorted(items, key=lambda item: (item[0], item[2]))
 
+def breakout_signals(close):
+    """Causal close-only continuation pattern; one signal per crossover."""
+    a = close.ewm(span=8, adjust=False).mean()
+    b = close.ewm(span=21, adjust=False).mean()
+    c = close.rolling(50).mean()
+    out = pd.Series(None, index=close.index, dtype=object)
+    direction = phase = 0
+    for i in range(50, len(close)):
+        d, prev = a.iloc[i]-b.iloc[i], a.iloc[i-1]-b.iloc[i-1]
+        if (prev <= 0 < d) or (prev >= 0 > d):
+            direction, phase = (1 if d > 0 else -1), 1
+        if not direction or direction*d <= 0 or close.iloc[i] <= 0:
+            direction = phase = 0
+            continue
+        ordered = direction*(b.iloc[i]-c.iloc[i]) > 0
+        spread = abs(a.iloc[i]-c.iloc[i])/close.iloc[i]
+        if phase == 1 and ordered and spread > .01:
+            phase = 2
+        elif phase >= 2 and not ordered:
+            direction = phase = 0
+        elif phase == 2 and spread <= .01 and abs(d) < abs(prev):
+            phase = 3
+        elif phase == 3:
+            if direction*(close.iloc[i]-a.iloc[i]) > 0 and direction*(close.iloc[i-1]-a.iloc[i-1]) <= 0 and direction*(close.iloc[i]-close.iloc[i-1]) > 0:
+                out.iloc[i] = ("LONG" if direction > 0 else "SHORT") + " WAVE 3 BREAKOUT"
+                phase = 0
+            elif spread > .01:
+                phase = 2
+    return out
+
 def indicators(close):
     if len(close) < 51:
         return None
@@ -103,6 +133,9 @@ def indicators(close):
                     if i == len(close)-1:
                         alert = label + " WAVE 3 EXPANSION"
                     armed = False
+    breakout = breakout_signals(close).iloc[-1]
+    if breakout is not None:
+        alert = breakout
     return {"Price":price,"EMA8":a,"EMA21":b,"SMA50":c,"Spread":spread,
             "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
             "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
