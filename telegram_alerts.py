@@ -30,13 +30,17 @@ for row in data.get("rows", []):
             continue
     except (KeyError, ValueError, TypeError):
         continue
-    for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {})):
+    for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {}), ("H4", row.get("H4") or {})):
         cross = values.get("Alert")
         if cross not in ("LONG WAVE 3 BREAKOUT", "SHORT WAVE 3 BREAKOUT"):
             continue
         date = str(values.get("Date", ""))
         try:
-            if (now.date() - datetime.fromisoformat(date).date()).days > (4 if timeframe == "1D" else 10):
+            if timeframe == "H4":
+                bar_end = datetime.fromisoformat(date)
+                if bar_end.tzinfo is None or not timedelta(0) <= now - bar_end <= timedelta(hours=8):
+                    continue
+            elif (now.date() - datetime.fromisoformat(date).date()).days > (4 if timeframe == "1D" else 10):
                 continue
         except ValueError:
             continue
@@ -49,7 +53,7 @@ if candidates:
     bullish = sorted((c for c in candidates if c[3].startswith("LONG")), key=lambda c: (c[2], c[1]["Ticker"]))
     bearish = sorted((c for c in candidates if c[3].startswith("SHORT")), key=lambda c: (c[2], c[1]["Ticker"]))
     lines = [
-        "📊 EMA 8/21 + SMA 50 — WAVE 3 BREAKOUT — 1D / 1W",
+        "📊 EMA 8/21 + SMA 50 — WAVE 3 BREAKOUT — H4 / 1D / 1W",
         f"🟢 LONG: {len(bullish)} | 🔴 SHORT: {len(bearish)}",
         "",
     ]
