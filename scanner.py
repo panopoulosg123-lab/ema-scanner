@@ -174,6 +174,30 @@ def indicators(close):
             "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
             "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
 
+def four_hour_indicators(ticker):
+    """UTC-aligned four-hour buckets; require four completed hourly observations."""
+    frame = yf.download(ticker, period="60d", interval="1h", auto_adjust=True,
+                        progress=False, threads=False, timeout=15)
+    if frame.empty:
+        return None
+    close = frame["Close"]
+    if isinstance(close, pd.DataFrame):
+        close = close.iloc[:, 0]
+    close = close.dropna()
+    if close.index.tz is None:
+        return None
+    close = close.tz_convert("UTC").sort_index()
+    close = close[~close.index.duplicated(keep="last")]
+    now = pd.Timestamp.now(tz="UTC")
+    close = close[(close.index + pd.Timedelta(hours=1) <= now) & close.map(lambda v: math.isfinite(v) and v > 0)]
+    grouped = close.resample("4h", label="right", closed="left")
+    bars = grouped.last()
+    bars = bars[(grouped.count() == 4) & (bars.index <= now)].dropna()
+    result = indicators(bars)
+    if result is not None:
+        result["Date"] = bars.index[-1].isoformat()
+    return result
+
 def fetch_one(item):
     market, name, ticker = item
     for attempt in range(2):
@@ -194,7 +218,12 @@ def fetch_one(item):
             daily = indicators(close)
             if daily is None:
                 raise ValueError("insufficient completed history")
-            return {"Market": market, "Name": name, "Ticker": ticker, **daily, "Weekly": indicators(weekly)}, None
+            try:
+                h4 = four_hour_indicators(ticker)
+                h4_error = None if h4 is not None else "H4 insufficient completed data"
+            except Exception:
+                h4, h4_error = None, "H4 data unavailable"
+            return {"Market": market, "Name": name, "Ticker": ticker, **daily, "Weekly": indicators(weekly), "H4": h4}, (f"{ticker}: {h4_error}" if h4_error else None)
         except Exception as exc:
             if attempt == 0:
                 time.sleep(1)
