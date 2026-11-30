@@ -1,5 +1,6 @@
 """Hourly EMA scanner; writes data/latest.json for the Streamlit dashboard."""
 import json
+import math
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -119,13 +120,16 @@ def indicators(close):
     sma = close.rolling(50).mean()
     a, b, c = float(e8.iloc[-1]), float(e21.iloc[-1]), float(sma.iloc[-1])
     price = float(close.iloc[-1])
-    if price <= 0 or b == 0:
+    if not all(math.isfinite(v) for v in (a, b, c, price)) or price <= 0 or b == 0:
         return None
     delta = a - b
     prior = float(e8.iloc[-2] - e21.iloc[-2])
     spread = (max(a,b,c)-min(a,b,c))/price*100
     old = [float(e8.iloc[-2]), float(e21.iloc[-2]), float(sma.iloc[-2])]
-    old_spread = (max(old)-min(old))/float(close.iloc[-2])*100
+    previous_price = float(close.iloc[-2])
+    if not all(math.isfinite(v) for v in old + [prior, previous_price]) or previous_price <= 0:
+        return None
+    old_spread = (max(old)-min(old))/previous_price*100
     long_ok = c < min(a,b) and c > old[2] and old[2] < min(old[:2])
     short_ok = c > max(a,b) and c < old[2] and old[2] > max(old[:2])
     cross = "Bullish crossover" if prior <= 0 < delta else "Bearish crossover" if prior >= 0 > delta else "—"
@@ -164,6 +168,8 @@ def indicators(close):
     breakout = breakout_signals(close).iloc[-1]
     if breakout is not None:
         alert = breakout
+    if not all(math.isfinite(v) for v in (spread, abs(delta)/abs(b)*100)):
+        return None
     return {"Price":price,"EMA8":a,"EMA21":b,"SMA50":c,"Spread":spread,
             "Distance":abs(delta)/abs(b)*100,"Direction":"LONG" if delta>0 else "SHORT" if delta<0 else "NEUTRAL",
             "Cross":cross,"Alert":alert,"Date":str(close.index[-1].date())}
