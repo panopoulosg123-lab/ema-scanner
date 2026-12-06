@@ -22,10 +22,12 @@ def events(frame, ticker, timeframe, weekly):
         history = close.iloc[:i+1]
         history = history[history.index > date-pd.DateOffset(years=3)]
         result = indicators(history)
-        if not result or not result["Alert"]:
+        if not result:
             continue
-        alert = result["Alert"]
-        sign = 1 if alert.startswith("LONG") else -1
+        alert = result.get("Alert")
+        if not isinstance(alert, str) or not alert.startswith(("LONG ", "SHORT ")):
+            continue
+        sign = 1 if alert.startswith("LONG ") else -1
         w = weekly.loc[weekly.index <= date, "Close"]
         w = w[w.index > date-pd.DateOffset(years=3)]
         context = indicators(w) if timeframe == "1D" else None
