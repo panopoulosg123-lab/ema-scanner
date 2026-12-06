@@ -1,0 +1,21 @@
+name: Five-year EMA backtest
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python backtest.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ema-backtest-results
+          path: backtest_results/
