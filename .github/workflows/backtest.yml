@@ -1,19 +1,33 @@
 name: Five-year EMA backtest
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: 'smoke = SPY + QQQ; full = all 50 symbols'
+        type: choice
+        options:
+          - smoke
+          - full
+        default: smoke
 permissions:
   contents: read
+concurrency:
+  group: ema-backtest
+  cancel-in-progress: false
 jobs:
   backtest:
     runs-on: ubuntu-latest
-    timeout-minutes: 180
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - run: pip install -r requirements.txt
-      - run: python backtest.py
+      - name: Run historical study
+        env:
+          BACKTEST_MODE: ${{ inputs.mode }}
+        run: python -u backtest.py --mode "$BACKTEST_MODE"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
