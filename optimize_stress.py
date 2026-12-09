@@ -3,7 +3,7 @@ import itertools,json
 from pathlib import Path
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier,RandomForestClassifier
+from sklearn.ensemble import GradientBoostingClassifier,RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import make_pipeline
@@ -72,7 +72,7 @@ model_exits=["fixed_5","fixed_10","fixed_20","fixed_60","tp1_sl1_20","tp2_sl2_20
 for exitname in model_exits:
     j=names.index(exitname);tr=splits[0]&valid[:,j];y=wins[tr,j]
     if y.sum()<30 or (~y).sum()<30:continue
-    models={"logit":make_pipeline(SimpleImputer(strategy="constant",fill_value=0),LogisticRegression(C=.1,max_iter=500)),"boost":HistGradientBoostingClassifier(max_iter=70,max_leaf_nodes=7,min_samples_leaf=80,l2_regularization=4,random_state=42),"forest":make_pipeline(SimpleImputer(strategy="constant",fill_value=0),RandomForestClassifier(n_estimators=90,max_depth=4,min_samples_leaf=60,random_state=42,n_jobs=2))}
+    models={"logit":make_pipeline(SimpleImputer(strategy="constant",fill_value=0),LogisticRegression(C=.1,max_iter=500)),"boost":make_pipeline(SimpleImputer(strategy='constant',fill_value=0),GradientBoostingClassifier(n_estimators=60,max_depth=2,min_samples_leaf=80,learning_rate=.05,random_state=42)),"forest":make_pipeline(SimpleImputer(strategy="constant",fill_value=0),RandomForestClassifier(n_estimators=90,max_depth=4,min_samples_leaf=60,random_state=42,n_jobs=2))}
     for model,est in models.items():
         est.fit(x[tr],y);p=est.predict_proba(x)[:,1]
         for threshold in (.5,.525,.55,.575,.6,.625,.65,.675,.7,.725,.75):
