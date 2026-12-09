@@ -1,0 +1,75 @@
+name: Broad five-year EMA backtest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ema-backtest-wide.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ema-backtest-wide
+  cancel-in-progress: true
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -u wide_backtest.py prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wide-universe
+          path: wide_universe.json
+          if-no-files-found: error
+  scan:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+      - run: python -u wide_backtest.py run --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wide-shard-${{ matrix.shard }}
+          path: wide_results/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: wide-shard-*
+          path: wide_parts
+      - run: python -u wide_backtest.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: broad-ema-results
+          path: wide_results/
+          if-no-files-found: error
