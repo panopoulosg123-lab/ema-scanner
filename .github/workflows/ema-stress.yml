@@ -1,0 +1,31 @@
+name: EMA robustness and stress
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ema-stress.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance scikit-learn
+      - uses: actions/download-artifact@v4
+        with:
+          name: ema-optimization-study
+          run-id: 48417067183
+          github-token: ${{ github.token }}
+          path: prior
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u optimize_stress.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ema-robustness-results
+          path: stress_results/
+          if-no-files-found: error
