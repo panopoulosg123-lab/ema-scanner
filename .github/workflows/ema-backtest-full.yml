@@ -1,0 +1,41 @@
+name: Five-year EMA backtest (full)
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'full = all 50 symbols; smoke = SPY + QQQ'
+        type: choice
+        options:
+          - full
+          - smoke
+        default: full
+  push:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/ema-backtest-full.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ema-backtest-full-v2
+  cancel-in-progress: true
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - name: Run historical study
+        env:
+          BACKTEST_MODE: ${{ inputs.mode || 'full' }}
+        run: python -u backtest.py --mode "$BACKTEST_MODE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ema-backtest-results
+          path: backtest_results/
+          if-no-files-found: error
