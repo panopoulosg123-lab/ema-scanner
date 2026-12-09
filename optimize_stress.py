@@ -87,7 +87,7 @@ robust=[q for q in bal if min(q["train"]["win_pct"],q["validation"]["win_pct"])>
 prior=json.loads(Path("prior/report.json").read_text())
 stress=[]
 for q in (prior["best"],prior["asymmetric_best"]):
-    mask=df[q["filter"].split(" & ")].eq(1).all(axis=1).to_numpy()
+    mask=df[q["filter"].split(" & ")].eq(1).all(axis=1).to_numpy(copy=True)
     if q["gate"]!="all":mask &= (df.market==q["gate"]).to_numpy()
     j=names.index(q["exit"])
     stress.append(dict(filter=q["filter"],exit=q["exit"],costs={str(cost):{label:direct(ret[mask&s,j]-(cost-.002)) for label,s in zip(("train","validation","test"),splits)} for cost in (.002,.003,.004,.006)},quarter_2026={str(k):direct(ret[mask&splits[2]&(dates.dt.to_period("Q")==k).to_numpy(),j]) for k in dates[splits[2]].dt.to_period("Q").unique()}))
