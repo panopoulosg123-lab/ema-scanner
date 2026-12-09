@@ -1,0 +1,66 @@
+name: EMA Elliott filter ablation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/ema-filter-ablation.yml'
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: ema-filter-ablation
+  cancel-in-progress: true
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: broad-ema-results
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: frozen
+      - run: python -u filter_backtest.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: filter-shard-${{ matrix.shard }}
+          path: filter_results/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          name: broad-ema-results
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: filter-shard-*
+          path: filter_parts
+      - run: python -u filter_backtest.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ema-filter-study
+          path: filter_results/
+          if-no-files-found: error
