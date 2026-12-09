@@ -31,3 +31,5 @@ jobs:
           if-no-files-found: error
 
 # Retry with classical gradient boosting.
+
+# Ensure report completion with pandas copy-on-write.
