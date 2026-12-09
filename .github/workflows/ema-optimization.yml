@@ -1,0 +1,61 @@
+name: EMA exhaustive optimization
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/ema-optimization.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: ema-filter-study
+          run-id: 48415521828
+          github-token: ${{ github.token }}
+          path: frozen
+      - run: python -u optimize_backtest.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opt-shard-${{ matrix.shard }}
+          path: opt_results/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: ema-filter-study
+          run-id: 48415521828
+          github-token: ${{ github.token }}
+          path: frozen
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: opt-shard-*
+          path: opt_parts
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u optimize_backtest.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ema-optimization-study
+          path: opt_results/
+          if-no-files-found: error
