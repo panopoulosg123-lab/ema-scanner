@@ -1,0 +1,1059 @@
+{
+  "freeze": "2026-12-10",
+  "cost": 0.003,
+  "mode": "paper_only",
+  "selection": "retrospective highest observed win; not probability or production approval",
+  "audit_run": 48654748212,
+  "legacy_run": 48654935265,
+  "markets": {
+    "US Stocks": {
+      "historical_max": {
+        "rule": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "ema_cross",
+            "five",
+            "weekly"
+          ],
+          "exit": "r3_20"
+        },
+        "sources": [
+          "nested Elliott"
+        ],
+        "train": {
+          "n": 202,
+          "wins": 111,
+          "win_pct": 54.95,
+          "mean_pct": 0.53716,
+          "pf": 1.2242,
+          "payoff": 1.0036,
+          "tickers": 169
+        },
+        "validation": {
+          "n": 128,
+          "wins": 73,
+          "win_pct": 57.031,
+          "mean_pct": 0.8894,
+          "pf": 1.4678,
+          "payoff": 1.1059,
+          "tickers": 113
+        },
+        "test": {
+          "n": 145,
+          "wins": 90,
+          "win_pct": 62.069,
+          "mean_pct": 1.90112,
+          "pf": 1.8825,
+          "payoff": 1.1504,
+          "tickers": 134
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "ema_cross",
+            "five",
+            "weekly"
+          ],
+          "exit": "r3_20"
+        },
+        "sources": [
+          "nested Elliott"
+        ],
+        "train": {
+          "n": 202,
+          "wins": 111,
+          "win_pct": 54.95,
+          "mean_pct": 0.53716,
+          "pf": 1.2242,
+          "payoff": 1.0036,
+          "tickers": 169
+        },
+        "validation": {
+          "n": 128,
+          "wins": 73,
+          "win_pct": 57.031,
+          "mean_pct": 0.8894,
+          "pf": 1.4678,
+          "payoff": 1.1059,
+          "tickers": 113
+        },
+        "test": {
+          "n": 145,
+          "wins": 90,
+          "win_pct": 62.069,
+          "mean_pct": 1.90112,
+          "pf": 1.8825,
+          "payoff": 1.1504,
+          "tickers": 134
+        },
+        "qualified": false
+      },
+      "risk_qualified": {
+        "rule": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "adx",
+            "ema_converge",
+            "ema_cross",
+            "weekly"
+          ],
+          "exit": "r3_60"
+        },
+        "sources": [
+          "nested Elliott"
+        ],
+        "train": {
+          "n": 261,
+          "wins": 122,
+          "win_pct": 46.743,
+          "mean_pct": 1.4506,
+          "pf": 1.3956,
+          "payoff": 1.59,
+          "tickers": 227
+        },
+        "validation": {
+          "n": 198,
+          "wins": 93,
+          "win_pct": 46.97,
+          "mean_pct": 1.95094,
+          "pf": 1.5145,
+          "payoff": 1.7099,
+          "tickers": 180
+        },
+        "test": {
+          "n": 203,
+          "wins": 100,
+          "win_pct": 49.261,
+          "mean_pct": 3.21609,
+          "pf": 1.7887,
+          "payoff": 1.8424,
+          "tickers": 184
+        },
+        "qualified": true
+      },
+      "legacy_ema": {
+        "sampled": 67,
+        "raw": {
+          "gate": "US Stocks/LONG",
+          "filter": "elliott2 & volatility",
+          "exit": "fixed_60",
+          "balanced": "True",
+          "train": {
+            "n": 109,
+            "wins": 74,
+            "win_pct": 67.89,
+            "mean_pct": 2.3279,
+            "profit_factor": 1.7389
+          },
+          "validation": {
+            "n": 182,
+            "wins": 110,
+            "win_pct": 60.44,
+            "mean_pct": 2.6364,
+            "profit_factor": 1.6902
+          },
+          "test": {
+            "n": 64,
+            "wins": 42,
+            "win_pct": 65.625,
+            "mean_pct": 1.8012,
+            "profit_factor": 1.4657
+          }
+        },
+        "positive_balanced": {
+          "gate": "US Stocks/LONG",
+          "filter": "elliott2 & volatility",
+          "exit": "fixed_60",
+          "balanced": "True",
+          "train": {
+            "n": 109,
+            "wins": 74,
+            "win_pct": 67.89,
+            "mean_pct": 2.3279,
+            "profit_factor": 1.7389
+          },
+          "validation": {
+            "n": 182,
+            "wins": 110,
+            "win_pct": 60.44,
+            "mean_pct": 2.6364,
+            "profit_factor": 1.6902
+          },
+          "test": {
+            "n": 64,
+            "wins": 42,
+            "win_pct": 65.625,
+            "mean_pct": 1.8012,
+            "profit_factor": 1.4657
+          }
+        }
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "ema_cross",
+            "five",
+            "weekly"
+          ],
+          "exit": "r3_20"
+        },
+        "risk_qualified": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "adx",
+            "ema_converge",
+            "ema_cross",
+            "weekly"
+          ],
+          "exit": "r3_60"
+        }
+      },
+      "production_approved": false
+    },
+    "Greek Stocks": {
+      "historical_max": {
+        "rule": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "gr_cmf",
+            "gr_rs20",
+            "weekly"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 31,
+          "wins": 15,
+          "win_pct": 48.387,
+          "mean_pct": 2.70497,
+          "pf": 1.4717,
+          "payoff": 1.5699,
+          "tickers": 10
+        },
+        "validation": {
+          "n": 51,
+          "wins": 26,
+          "win_pct": 50.98,
+          "mean_pct": 1.03112,
+          "pf": 1.2495,
+          "payoff": 1.2015,
+          "tickers": 14
+        },
+        "test": {
+          "n": 113,
+          "wins": 77,
+          "win_pct": 68.142,
+          "mean_pct": 4.82232,
+          "pf": 2.9226,
+          "payoff": 1.3664,
+          "tickers": 16
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "gr_cmf",
+            "gr_rs20",
+            "weekly"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 31,
+          "wins": 15,
+          "win_pct": 48.387,
+          "mean_pct": 2.70497,
+          "pf": 1.4717,
+          "payoff": 1.5699,
+          "tickers": 10
+        },
+        "validation": {
+          "n": 51,
+          "wins": 26,
+          "win_pct": 50.98,
+          "mean_pct": 1.03112,
+          "pf": 1.2495,
+          "payoff": 1.2015,
+          "tickers": 14
+        },
+        "test": {
+          "n": 113,
+          "wins": 77,
+          "win_pct": 68.142,
+          "mean_pct": 4.82232,
+          "pf": 2.9226,
+          "payoff": 1.3664,
+          "tickers": 16
+        },
+        "qualified": false
+      },
+      "risk_qualified": {
+        "rule": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "ema50_200",
+            "gr_cmf",
+            "macd_turn",
+            "weekly"
+          ],
+          "exit": "r3_60"
+        },
+        "sources": [
+          "control enhancement"
+        ],
+        "train": {
+          "n": 51,
+          "wins": 22,
+          "win_pct": 43.137,
+          "mean_pct": 2.55571,
+          "pf": 1.5227,
+          "payoff": 2.0072,
+          "tickers": 12
+        },
+        "validation": {
+          "n": 48,
+          "wins": 22,
+          "win_pct": 45.833,
+          "mean_pct": 2.52176,
+          "pf": 1.5815,
+          "payoff": 1.869,
+          "tickers": 14
+        },
+        "test": {
+          "n": 108,
+          "wins": 68,
+          "win_pct": 62.963,
+          "mean_pct": 6.85276,
+          "pf": 3.3465,
+          "payoff": 1.9685,
+          "tickers": 16
+        },
+        "qualified": true
+      },
+      "legacy_ema": {
+        "sampled": 0,
+        "raw": null,
+        "positive_balanced": null
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "gr_cmf",
+            "gr_rs20",
+            "weekly"
+          ],
+          "exit": "r1.5_60"
+        },
+        "risk_qualified": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "ema50_200",
+            "gr_cmf",
+            "macd_turn",
+            "weekly"
+          ],
+          "exit": "r3_60"
+        }
+      },
+      "production_approved": false
+    },
+    "US ETFs": {
+      "historical_max": {
+        "rule": {
+          "span": 8,
+          "entry": "break3",
+          "side": "LONG",
+          "filters": [
+            "abc",
+            "adx",
+            "five"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "nested Elliott"
+        ],
+        "train": {
+          "n": 88,
+          "wins": 38,
+          "win_pct": 43.182,
+          "mean_pct": 0.29933,
+          "pf": 1.1032,
+          "payoff": 1.4516,
+          "tickers": 70
+        },
+        "validation": {
+          "n": 87,
+          "wins": 44,
+          "win_pct": 50.575,
+          "mean_pct": 0.47374,
+          "pf": 1.161,
+          "payoff": 1.1346,
+          "tickers": 74
+        },
+        "test": {
+          "n": 135,
+          "wins": 95,
+          "win_pct": 70.37,
+          "mean_pct": 2.66171,
+          "pf": 2.6102,
+          "payoff": 1.099,
+          "tickers": 110
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 8,
+          "entry": "break3",
+          "side": "LONG",
+          "filters": [
+            "abc",
+            "adx",
+            "five"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "nested Elliott"
+        ],
+        "train": {
+          "n": 88,
+          "wins": 38,
+          "win_pct": 43.182,
+          "mean_pct": 0.29933,
+          "pf": 1.1032,
+          "payoff": 1.4516,
+          "tickers": 70
+        },
+        "validation": {
+          "n": 87,
+          "wins": 44,
+          "win_pct": 50.575,
+          "mean_pct": 0.47374,
+          "pf": 1.161,
+          "payoff": 1.1346,
+          "tickers": 74
+        },
+        "test": {
+          "n": 135,
+          "wins": 95,
+          "win_pct": 70.37,
+          "mean_pct": 2.66171,
+          "pf": 2.6102,
+          "payoff": 1.099,
+          "tickers": 110
+        },
+        "qualified": false
+      },
+      "risk_qualified": {
+        "rule": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "etf_ichimoku",
+            "etf_vol_relative"
+          ],
+          "exit": "r2_60"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 1442,
+          "wins": 623,
+          "win_pct": 43.204,
+          "mean_pct": 0.45693,
+          "pf": 1.2322,
+          "payoff": 1.6198,
+          "tickers": 179
+        },
+        "validation": {
+          "n": 897,
+          "wins": 412,
+          "win_pct": 45.931,
+          "mean_pct": 0.73258,
+          "pf": 1.5105,
+          "payoff": 1.7781,
+          "tickers": 203
+        },
+        "test": {
+          "n": 1473,
+          "wins": 733,
+          "win_pct": 49.762,
+          "mean_pct": 0.82354,
+          "pf": 1.5346,
+          "payoff": 1.5493,
+          "tickers": 266
+        },
+        "qualified": true
+      },
+      "legacy_ema": {
+        "sampled": 647,
+        "raw": {
+          "gate": "US ETFs/LONG",
+          "filter": "relative & volatility",
+          "exit": "fixed_60",
+          "balanced": "True",
+          "train": {
+            "n": 189,
+            "wins": 91,
+            "win_pct": 48.148,
+            "mean_pct": 0.5977,
+            "profit_factor": 1.2796
+          },
+          "validation": {
+            "n": 155,
+            "wins": 83,
+            "win_pct": 53.548,
+            "mean_pct": 0.529,
+            "profit_factor": 1.2237
+          },
+          "test": {
+            "n": 153,
+            "wins": 118,
+            "win_pct": 77.124,
+            "mean_pct": 2.122,
+            "profit_factor": 3.1328
+          }
+        },
+        "positive_balanced": {
+          "gate": "US ETFs/LONG",
+          "filter": "relative & volatility",
+          "exit": "fixed_60",
+          "balanced": "True",
+          "train": {
+            "n": 189,
+            "wins": 91,
+            "win_pct": 48.148,
+            "mean_pct": 0.5977,
+            "profit_factor": 1.2796
+          },
+          "validation": {
+            "n": 155,
+            "wins": 83,
+            "win_pct": 53.548,
+            "mean_pct": 0.529,
+            "profit_factor": 1.2237
+          },
+          "test": {
+            "n": 153,
+            "wins": 118,
+            "win_pct": 77.124,
+            "mean_pct": 2.122,
+            "profit_factor": 3.1328
+          }
+        }
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 8,
+          "entry": "break3",
+          "side": "LONG",
+          "filters": [
+            "abc",
+            "adx",
+            "five"
+          ],
+          "exit": "r1.5_60"
+        },
+        "risk_qualified": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "etf_ichimoku",
+            "etf_vol_relative"
+          ],
+          "exit": "r2_60"
+        }
+      },
+      "production_approved": false
+    },
+    "Commodities": {
+      "historical_max": {
+        "rule": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "cmd_volume",
+            "weekly"
+          ],
+          "exit": "r1.5_20"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 61,
+          "wins": 38,
+          "win_pct": 62.295,
+          "mean_pct": 2.30971,
+          "pf": 2.0753,
+          "payoff": 1.2561,
+          "tickers": 20
+        },
+        "validation": {
+          "n": 45,
+          "wins": 20,
+          "win_pct": 44.444,
+          "mean_pct": 0.00554,
+          "pf": 1.002,
+          "payoff": 1.2525,
+          "tickers": 18
+        },
+        "test": {
+          "n": 51,
+          "wins": 33,
+          "win_pct": 64.706,
+          "mean_pct": 3.86351,
+          "pf": 2.5861,
+          "payoff": 1.4106,
+          "tickers": 20
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "cmd_volume",
+            "weekly"
+          ],
+          "exit": "r1.5_20"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 61,
+          "wins": 38,
+          "win_pct": 62.295,
+          "mean_pct": 2.30971,
+          "pf": 2.0753,
+          "payoff": 1.2561,
+          "tickers": 20
+        },
+        "validation": {
+          "n": 45,
+          "wins": 20,
+          "win_pct": 44.444,
+          "mean_pct": 0.00554,
+          "pf": 1.002,
+          "payoff": 1.2525,
+          "tickers": 18
+        },
+        "test": {
+          "n": 51,
+          "wins": 33,
+          "win_pct": 64.706,
+          "mean_pct": 3.86351,
+          "pf": 2.5861,
+          "payoff": 1.4106,
+          "tickers": 20
+        },
+        "qualified": false
+      },
+      "risk_qualified": {
+        "rule": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "cmd_mom120",
+            "cmd_vol_break"
+          ],
+          "exit": "r3_60"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 88,
+          "wins": 43,
+          "win_pct": 48.864,
+          "mean_pct": 2.93301,
+          "pf": 1.8399,
+          "payoff": 1.9255,
+          "tickers": 20
+        },
+        "validation": {
+          "n": 44,
+          "wins": 19,
+          "win_pct": 43.182,
+          "mean_pct": 1.31261,
+          "pf": 1.3065,
+          "payoff": 1.719,
+          "tickers": 17
+        },
+        "test": {
+          "n": 63,
+          "wins": 34,
+          "win_pct": 53.968,
+          "mean_pct": 5.04039,
+          "pf": 2.4103,
+          "payoff": 2.0559,
+          "tickers": 20
+        },
+        "qualified": true
+      },
+      "legacy_ema": {
+        "sampled": 0,
+        "raw": null,
+        "positive_balanced": null
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 5,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "cmd_volume",
+            "weekly"
+          ],
+          "exit": "r1.5_20"
+        },
+        "risk_qualified": {
+          "span": 3,
+          "entry": "wave1",
+          "side": "LONG",
+          "filters": [
+            "cmd_mom120",
+            "cmd_vol_break"
+          ],
+          "exit": "r3_60"
+        }
+      },
+      "production_approved": false
+    },
+    "Crypto": {
+      "historical_max": {
+        "rule": {
+          "span": 2,
+          "entry": "wave1",
+          "side": "SHORT",
+          "filters": [
+            "crypto_bb_expand",
+            "crypto_vol_stable"
+          ],
+          "exit": "r1.5_20"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 7,
+          "wins": 4,
+          "win_pct": 57.143,
+          "mean_pct": 3.12682,
+          "pf": 1.6728,
+          "payoff": 1.2546,
+          "tickers": 3
+        },
+        "validation": {
+          "n": 7,
+          "wins": 4,
+          "win_pct": 57.143,
+          "mean_pct": 3.34718,
+          "pf": 1.6726,
+          "payoff": 1.2545,
+          "tickers": 5
+        },
+        "test": {
+          "n": 55,
+          "wins": 34,
+          "win_pct": 61.818,
+          "mean_pct": 4.94424,
+          "pf": 2.0326,
+          "payoff": 1.2554,
+          "tickers": 13
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 2,
+          "entry": "wave1",
+          "side": "SHORT",
+          "filters": [
+            "crypto_bb_expand",
+            "crypto_vol_stable"
+          ],
+          "exit": "r1.5_20"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 7,
+          "wins": 4,
+          "win_pct": 57.143,
+          "mean_pct": 3.12682,
+          "pf": 1.6728,
+          "payoff": 1.2546,
+          "tickers": 3
+        },
+        "validation": {
+          "n": 7,
+          "wins": 4,
+          "win_pct": 57.143,
+          "mean_pct": 3.34718,
+          "pf": 1.6726,
+          "payoff": 1.2545,
+          "tickers": 5
+        },
+        "test": {
+          "n": 55,
+          "wins": 34,
+          "win_pct": 61.818,
+          "mean_pct": 4.94424,
+          "pf": 2.0326,
+          "payoff": 1.2554,
+          "tickers": 13
+        },
+        "qualified": false
+      },
+      "risk_qualified": {
+        "rule": {
+          "span": 2,
+          "entry": "ema",
+          "side": "both",
+          "filters": [
+            "crypto_btc_trend",
+            "crypto_vol_stable"
+          ],
+          "exit": "r2_20"
+        },
+        "sources": [
+          "asset profile"
+        ],
+        "train": {
+          "n": 81,
+          "wins": 36,
+          "win_pct": 44.444,
+          "mean_pct": 0.98279,
+          "pf": 1.2008,
+          "payoff": 1.5009,
+          "tickers": 9
+        },
+        "validation": {
+          "n": 142,
+          "wins": 63,
+          "win_pct": 44.366,
+          "mean_pct": 1.93651,
+          "pf": 1.5281,
+          "payoff": 1.9162,
+          "tickers": 9
+        },
+        "test": {
+          "n": 670,
+          "wins": 278,
+          "win_pct": 41.493,
+          "mean_pct": 1.01968,
+          "pf": 1.2108,
+          "payoff": 1.7074,
+          "tickers": 13
+        },
+        "qualified": true
+      },
+      "legacy_ema": {
+        "sampled": 0,
+        "raw": null,
+        "positive_balanced": null
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 2,
+          "entry": "wave1",
+          "side": "SHORT",
+          "filters": [
+            "crypto_bb_expand",
+            "crypto_vol_stable"
+          ],
+          "exit": "r1.5_20"
+        },
+        "risk_qualified": {
+          "span": 2,
+          "entry": "ema",
+          "side": "both",
+          "filters": [
+            "crypto_btc_trend",
+            "crypto_vol_stable"
+          ],
+          "exit": "r2_20"
+        }
+      },
+      "production_approved": false
+    },
+    "Forex": {
+      "historical_max": {
+        "rule": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "convergence",
+            "macd_div"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "original Elliott"
+        ],
+        "train": {
+          "n": 68,
+          "wins": 31,
+          "win_pct": 45.588,
+          "mean_pct": -0.00609,
+          "pf": 0.9957,
+          "payoff": 1.1885,
+          "tickers": 16
+        },
+        "validation": {
+          "n": 34,
+          "wins": 12,
+          "win_pct": 35.294,
+          "mean_pct": -0.958,
+          "pf": 0.364,
+          "payoff": 0.6674,
+          "tickers": 16
+        },
+        "test": {
+          "n": 54,
+          "wins": 33,
+          "win_pct": 61.111,
+          "mean_pct": 0.80002,
+          "pf": 1.9497,
+          "payoff": 1.2407,
+          "tickers": 16
+        },
+        "qualified": false
+      },
+      "highest_positive": {
+        "rule": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "convergence",
+            "macd_div"
+          ],
+          "exit": "r1.5_60"
+        },
+        "sources": [
+          "original Elliott"
+        ],
+        "train": {
+          "n": 68,
+          "wins": 31,
+          "win_pct": 45.588,
+          "mean_pct": -0.00609,
+          "pf": 0.9957,
+          "payoff": 1.1885,
+          "tickers": 16
+        },
+        "validation": {
+          "n": 34,
+          "wins": 12,
+          "win_pct": 35.294,
+          "mean_pct": -0.958,
+          "pf": 0.364,
+          "payoff": 0.6674,
+          "tickers": 16
+        },
+        "test": {
+          "n": 54,
+          "wins": 33,
+          "win_pct": 61.111,
+          "mean_pct": 0.80002,
+          "pf": 1.9497,
+          "payoff": 1.2407,
+          "tickers": 16
+        },
+        "qualified": false
+      },
+      "risk_qualified": null,
+      "legacy_ema": {
+        "sampled": 2,
+        "raw": {
+          "gate": "Forex",
+          "filter": "atr",
+          "exit": "fixed_60",
+          "balanced": "True",
+          "train": {
+            "n": 194,
+            "wins": 95,
+            "win_pct": 48.969,
+            "mean_pct": 0.2484,
+            "profit_factor": 1.1476
+          },
+          "validation": {
+            "n": 211,
+            "wins": 121,
+            "win_pct": 57.346,
+            "mean_pct": 0.5157,
+            "profit_factor": 1.4064
+          },
+          "test": {
+            "n": 75,
+            "wins": 37,
+            "win_pct": 49.333,
+            "mean_pct": -0.0756,
+            "profit_factor": 0.8827
+          }
+        },
+        "positive_balanced": null
+      },
+      "paper_rules": {
+        "historical_max": {
+          "span": 5,
+          "entry": "ema",
+          "side": "LONG",
+          "filters": [
+            "convergence",
+            "macd_div"
+          ],
+          "exit": "r1.5_60"
+        }
+      },
+      "production_approved": false
+    }
+  }
+}
