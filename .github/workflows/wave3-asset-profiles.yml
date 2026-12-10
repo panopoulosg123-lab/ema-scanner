@@ -1,0 +1,71 @@
+name: Elliott six asset profiles research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-asset-profiles.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  enrich:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-shard-${{ matrix.shard }}
+          run-id: 48643879817
+          github-token: ${{ github.token }}
+          path: prior
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_asset_profiles.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: profile-shard-${{ matrix.shard }}
+          path: asset_profile_results/
+          if-no-files-found: error
+  market:
+    needs: enrich
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - market: US Stocks
+            slug: us-stocks
+          - market: Greek Stocks
+            slug: greek-stocks
+          - market: US ETFs
+            slug: etfs
+          - market: Commodities
+            slug: commodities
+          - market: Crypto
+            slug: crypto
+          - market: Forex
+            slug: forex
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: profile-shard-*
+          path: profile_parts
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_asset_profiles.py aggregate --market "${{ matrix.market }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asset-profile-${{ matrix.slug }}
+          path: asset_profile_results/
+          if-no-files-found: error
