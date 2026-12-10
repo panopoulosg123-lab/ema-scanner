@@ -1,0 +1,31 @@
+name: Elliott Wave forward-year validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-validation.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave3-research-results
+          run-id: 48643879817
+          github-token: ${{ github.token }}
+          path: prior
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_validation.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave3-validation-results
+          path: wave_validation/
+          if-no-files-found: error
