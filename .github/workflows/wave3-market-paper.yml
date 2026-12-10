@@ -1,9 +1,9 @@
-name: Elliott market hypothesis paper watch
+name: Elliott market profile paper watch
 on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/wave3-market-paper.yml']
+    paths: ['.github/workflows/wave3-market-paper.yml', 'wave3_market_paper.py']
 permissions:
   contents: read
   actions: read
