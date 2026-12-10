@@ -1,0 +1,31 @@
+name: Current frozen EMA Elliott MACD five-year backtest
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/current-macd-5y.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - uses: actions/download-artifact@v4
+        with:
+          name: champion-macd-results
+          run-id: 48662438137
+          github-token: ${{ github.token }}
+          path: prior
+      - run: python -u current_macd_5y.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: current-macd-5y-results
+          path: current_5y/
+          if-no-files-found: error
