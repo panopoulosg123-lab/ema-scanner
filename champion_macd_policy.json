@@ -1,0 +1,257 @@
+{
+  "freeze": "2026-12-11",
+  "mode": "paper_only",
+  "macd": [
+    12,
+    26,
+    9
+  ],
+  "audit_run": 48662438137,
+  "selection": "retrospective highest win rate among add-on gates with >=30 closed final-period trades and positive mean; not independent validation",
+  "markets": {
+    "US Stocks": {
+      "rule": {
+        "span": 5,
+        "entry": "wave1",
+        "side": "LONG",
+        "filters": [
+          "ema_cross",
+          "five",
+          "weekly"
+        ],
+        "exit": "r3_20"
+      },
+      "gate": "hist_direction",
+      "original_test": {
+        "n": 145,
+        "wins": 90,
+        "win_pct": 62.069,
+        "mean_pct": 1.90112,
+        "pf": 1.8825,
+        "payoff": 1.1504,
+        "tickers": 134
+      },
+      "filtered_test": {
+        "n": 145,
+        "wins": 90,
+        "win_pct": 62.069,
+        "mean_pct": 1.90112,
+        "pf": 1.8825,
+        "payoff": 1.1504
+      },
+      "risk_qualified_rule": {
+        "span": 5,
+        "entry": "ema",
+        "side": "LONG",
+        "filters": [
+          "adx",
+          "ema_converge",
+          "ema_cross",
+          "weekly"
+        ],
+        "exit": "r3_60"
+      }
+    },
+    "Greek Stocks": {
+      "rule": {
+        "span": 3,
+        "entry": "wave1",
+        "side": "LONG",
+        "filters": [
+          "gr_cmf",
+          "gr_rs20",
+          "weekly"
+        ],
+        "exit": "r1.5_60"
+      },
+      "gate": "hist_direction",
+      "original_test": {
+        "n": 113,
+        "wins": 77,
+        "win_pct": 68.142,
+        "mean_pct": 4.82232,
+        "pf": 2.9226,
+        "payoff": 1.3664,
+        "tickers": 16
+      },
+      "filtered_test": {
+        "n": 99,
+        "wins": 68,
+        "win_pct": 68.687,
+        "mean_pct": 5.04796,
+        "pf": 3.0464,
+        "payoff": 1.3888
+      },
+      "risk_qualified_rule": {
+        "span": 3,
+        "entry": "wave1",
+        "side": "LONG",
+        "filters": [
+          "ema50_200",
+          "gr_cmf",
+          "macd_turn",
+          "weekly"
+        ],
+        "exit": "r3_60"
+      }
+    },
+    "US ETFs": {
+      "rule": {
+        "span": 8,
+        "entry": "break3",
+        "side": "LONG",
+        "filters": [
+          "abc",
+          "adx",
+          "five"
+        ],
+        "exit": "r1.5_60"
+      },
+      "gate": "cross5",
+      "original_test": {
+        "n": 135,
+        "wins": 95,
+        "win_pct": 70.37,
+        "mean_pct": 2.66171,
+        "pf": 2.6102,
+        "payoff": 1.099,
+        "tickers": 110
+      },
+      "filtered_test": {
+        "n": 86,
+        "wins": 65,
+        "win_pct": 75.581,
+        "mean_pct": 3.32279,
+        "pf": 3.2789,
+        "payoff": 1.0593
+      },
+      "risk_qualified_rule": {
+        "span": 5,
+        "entry": "ema",
+        "side": "LONG",
+        "filters": [
+          "etf_ichimoku",
+          "etf_vol_relative"
+        ],
+        "exit": "r2_60"
+      }
+    },
+    "Commodities": {
+      "rule": {
+        "span": 5,
+        "entry": "wave1",
+        "side": "LONG",
+        "filters": [
+          "cmd_volume",
+          "weekly"
+        ],
+        "exit": "r1.5_20"
+      },
+      "gate": "phase_wave2",
+      "original_test": {
+        "n": 51,
+        "wins": 33,
+        "win_pct": 64.706,
+        "mean_pct": 3.86351,
+        "pf": 2.5861,
+        "payoff": 1.4106,
+        "tickers": 20
+      },
+      "filtered_test": {
+        "n": 32,
+        "wins": 21,
+        "win_pct": 65.625,
+        "mean_pct": 3.81321,
+        "pf": 2.3565,
+        "payoff": 1.2344
+      },
+      "risk_qualified_rule": {
+        "span": 3,
+        "entry": "wave1",
+        "side": "LONG",
+        "filters": [
+          "cmd_mom120",
+          "cmd_vol_break"
+        ],
+        "exit": "r3_60"
+      }
+    },
+    "Crypto": {
+      "rule": {
+        "span": 2,
+        "entry": "wave1",
+        "side": "SHORT",
+        "filters": [
+          "crypto_bb_expand",
+          "crypto_vol_stable"
+        ],
+        "exit": "r1.5_20"
+      },
+      "gate": "hist_direction",
+      "original_test": {
+        "n": 55,
+        "wins": 34,
+        "win_pct": 61.818,
+        "mean_pct": 4.94424,
+        "pf": 2.0326,
+        "payoff": 1.2554,
+        "tickers": 13
+      },
+      "filtered_test": {
+        "n": 54,
+        "wins": 34,
+        "win_pct": 62.963,
+        "mean_pct": 5.14044,
+        "pf": 2.0772,
+        "payoff": 1.2219
+      },
+      "risk_qualified_rule": {
+        "span": 2,
+        "entry": "ema",
+        "side": "both",
+        "filters": [
+          "crypto_btc_trend",
+          "crypto_vol_stable"
+        ],
+        "exit": "r2_20"
+      }
+    },
+    "Forex": {
+      "rule": {
+        "span": 5,
+        "entry": "ema",
+        "side": "LONG",
+        "filters": [
+          "convergence",
+          "macd_div"
+        ],
+        "exit": "r1.5_60"
+      },
+      "gate": "hist_direction",
+      "original_test": {
+        "n": 54,
+        "wins": 33,
+        "win_pct": 61.111,
+        "mean_pct": 0.80002,
+        "pf": 1.9497,
+        "payoff": 1.2407,
+        "tickers": 16
+      },
+      "filtered_test": {
+        "n": 35,
+        "wins": 22,
+        "win_pct": 62.857,
+        "mean_pct": 1.01997,
+        "pf": 2.3458,
+        "payoff": 1.3862
+      },
+      "risk_qualified_rule": null
+    }
+  },
+  "pooled_test": {
+    "n": 451,
+    "wins": 300,
+    "win_pct": 66.51884700665188,
+    "mean_pct": 3.3181281818181816
+  }
+}
