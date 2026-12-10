@@ -1,0 +1,36 @@
+name: Legacy EMA historical record audit
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/legacy-ema-record.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ema-optimization-study
+          run-id: 48417067183
+          github-token: ${{ github.token }}
+          path: prior
+      - run: |
+          python - <<'PY'
+          import ast,csv,json
+          rows=[]
+          for x in csv.DictReader(open('prior/qualified_candidates.csv')):
+              for k in ('train','validation','test'):x[k]=ast.literal_eval(x[k])
+              rows.append(x)
+          markets=['US Stocks','Greek Stocks','US ETFs','Commodities','Crypto','Forex']
+          out={}
+          for market in markets:
+              g=[r for r in rows if r['gate'] in (market,market+'/LONG',market+'/SHORT') and r['test']['n']>=50 and r['test']['win_pct'] is not None]
+              rank=lambda r:(r['test']['win_pct'],r['test']['n'])
+              positive=[r for r in g if r['test']['mean_pct']>0 and r['balanced'].lower()=='true']
+              out[market]={'sampled':len(g),'raw':max(g,key=rank) if g else None,'positive_balanced':max(positive,key=rank) if positive else None}
+          print('LEGACY_RECORD='+json.dumps(out,separators=(',',':')))
+          PY
