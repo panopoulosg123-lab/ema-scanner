@@ -1,0 +1,149 @@
+name: Elliott MACD 12-week parallel paper trial
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 4 * * 2,5'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/champion-macd-trial.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: macd-paper-trial
+  cancel-in-progress: false
+jobs:
+  window:
+    runs-on: ubuntu-latest
+    outputs:
+      active: ${{ steps.check.outputs.active }}
+    steps:
+      - id: check
+        shell: bash
+        run: |
+          if [[ "$(date -u +%F)" < "2027-03-06" ]]; then
+            echo "active=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "active=false" >> "$GITHUB_OUTPUT"
+            echo "Paper trial ended; no scans will run."
+          fi
+  paper:
+    needs: window
+    if: needs.window.outputs.active == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - market: US Stocks
+            slug: us-0
+            shard: 0
+            shards: 8
+          - market: US Stocks
+            slug: us-1
+            shard: 1
+            shards: 8
+          - market: US Stocks
+            slug: us-2
+            shard: 2
+            shards: 8
+          - market: US Stocks
+            slug: us-3
+            shard: 3
+            shards: 8
+          - market: US Stocks
+            slug: us-4
+            shard: 4
+            shards: 8
+          - market: US Stocks
+            slug: us-5
+            shard: 5
+            shards: 8
+          - market: US Stocks
+            slug: us-6
+            shard: 6
+            shards: 8
+          - market: US Stocks
+            slug: us-7
+            shard: 7
+            shards: 8
+          - market: US ETFs
+            slug: etf-0
+            shard: 0
+            shards: 3
+          - market: US ETFs
+            slug: etf-1
+            shard: 1
+            shards: 3
+          - market: US ETFs
+            slug: etf-2
+            shard: 2
+            shards: 3
+          - market: Greek Stocks
+            slug: gr-0
+            shard: 0
+            shards: 1
+          - market: Commodities
+            slug: cmd-0
+            shard: 0
+            shards: 1
+          - market: Crypto
+            slug: crypto-0
+            shard: 0
+            shards: 1
+          - market: Forex
+            slug: fx-0
+            shard: 0
+            shards: 1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 07ca849392ecb3d128972d3f475ce101d22efa72
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - run: python -u champion_macd_trial.py scan --market "${{ matrix.market }}" --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: trial-part-${{ matrix.slug }}
+          path: champion_macd_paper/
+          retention-days: 7
+          if-no-files-found: error
+  summary:
+    needs: paper
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 07ca849392ecb3d128972d3f475ce101d22efa72
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: trial-part-*
+          path: parts
+      - run: python -u champion_macd_trial.py aggregate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: trial-summary
+          path: trial_summary/
+          retention-days: 90
+          if-no-files-found: error
