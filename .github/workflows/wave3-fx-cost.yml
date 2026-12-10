@@ -1,0 +1,30 @@
+name: Elliott forex cost sensitivity
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-fx-cost.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: market-research-forex
+          run-id: 48649324374
+          github-token: ${{ github.token }}
+          path: prior
+      - run: python -u wave3_fx_cost.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fx-cost-sensitivity
+          path: fx_cost_results/
