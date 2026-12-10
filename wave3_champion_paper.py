@@ -68,12 +68,12 @@ def watch(f,t,market,q,refs):
     return rows
 def main(market,shard,shards,limit):
     config=json.loads(Path("champion_policies.json").read_text())
-    policy=config["markets"][market];q=policy.get("paper_rule")
+    policy=config["markets"][market];rules=policy["paper_rules"]
     items=[x for x in json.loads(Path("universe/wide_universe.json").read_text()) if x["market"]==market][shard::shards]
     if limit:items=items[:limit]
     end=pd.Timestamp.now(tz="UTC").date().isoformat()
     rows=[];coverage=[];refs={}
-    if q is not None:
+    if rules:
         for k,t in p.REFS.items():
             try:
                 f=legacy.download(t,end)
@@ -84,14 +84,22 @@ def main(market,shard,shards,limit):
             try:
                 f=legacy.download(t,end)
                 if len(f)<250:raise ValueError("insufficient data")
-                rows.extend(watch(f,t,market,q,refs));coverage.append(dict(ticker=t,status="ok"))
-            except Exception as e:coverage.append(dict(ticker=t,status="error",error=str(e)))
+                for name,q in rules.items():
+                    try:
+                        rows.extend(dict(policy=name,**x) for x in watch(f,t,market,q,refs))
+                        coverage.append(dict(ticker=t,policy=name,status="ok"))
+                    except Exception as e:coverage.append(dict(ticker=t,policy=name,status="error",error=str(e)))
+            except Exception as e:
+                for name in rules:coverage.append(dict(ticker=t,policy=name,status="error",error=str(e)))
             if i%20==0:print("CHAMPION_PAPER",market,shard,i,flush=True)
     OUT.mkdir(exist_ok=True)
-    df=pd.DataFrame(rows,columns=["ticker","market","signal_date","direction","stop","status","entry_date","entry_price","target","exit_date","net_pct"])
-    df.to_csv(OUT/"signals.csv",index=False);pd.DataFrame(coverage,columns=["ticker","status","error"]).to_csv(OUT/"coverage.csv",index=False)
-    closed=df[df.status=="closed"]
-    report=dict(market=market,policy=policy,freeze=str(FREEZE.date()),end_exclusive=end,requested=len(items),usable=sum(x["status"]=="ok" for x in coverage),closed=len(closed),wins=int((closed.net_pct>0).sum()),counts={k:int(v) for k,v in df.status.value_counts().items()})
+    df=pd.DataFrame(rows,columns=["policy","ticker","market","signal_date","direction","stop","status","entry_date","entry_price","target","exit_date","net_pct"])
+    df.to_csv(OUT/"signals.csv",index=False);pd.DataFrame(coverage,columns=["policy","ticker","status","error"]).to_csv(OUT/"coverage.csv",index=False)
+    results={}
+    for name in rules:
+        g=df[df.policy==name];closed=g[g.status=="closed"];cv=[x for x in coverage if x["policy"]==name]
+        results[name]=dict(requested=len(items),usable=sum(x["status"]=="ok" for x in cv),closed=len(closed),wins=int((closed.net_pct>0).sum()),counts={k:int(v) for k,v in g.status.value_counts().items()})
+    report=dict(market=market,freeze=str(FREEZE.date()),end_exclusive=end,requested=len(items),results=results)
     (OUT/"report.json").write_text(json.dumps(report,indent=2,allow_nan=False))
     print("CHAMPION_PAPER_REPORT="+json.dumps(report,separators=(",",":"),allow_nan=False),flush=True)
 if __name__=="__main__":
