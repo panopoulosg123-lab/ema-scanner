@@ -1,0 +1,62 @@
+name: MACD structure and Wave 1 research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/macd-research.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - run: python -u wave1_macd_research.py selftest
+      - run: python -u wave1_macd_research.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macd-shard-${{ matrix.shard }}
+          path: macd_results/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: macd-shard-*
+          path: macd_parts
+      - run: python -u wave1_macd_research.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macd-research-results
+          path: macd_results/
+          if-no-files-found: error
