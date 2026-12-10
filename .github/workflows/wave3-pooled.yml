@@ -1,0 +1,30 @@
+name: Elliott pooled cross-market report
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-pooled.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: subwave-shard-*
+          run-id: 48646317671
+          github-token: ${{ github.token }}
+          path: sub_parts
+      - run: python -u wave3_pooled.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pooled-cross-market-report
+          path: pooled_results/
