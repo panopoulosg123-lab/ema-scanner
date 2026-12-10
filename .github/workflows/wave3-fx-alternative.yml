@@ -1,0 +1,30 @@
+name: Forex alternative strategy control
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-fx-alternative.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - run: python -u wave3_fx_alternative.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fx-alternative-control
+          path: fx_alt_results/
