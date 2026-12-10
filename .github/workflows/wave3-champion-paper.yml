@@ -1,0 +1,54 @@
+name: Elliott market champions paper router
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Symbols per market (0 = all)'
+        required: false
+        default: '0'
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-champion-paper.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - market: US Stocks
+            slug: us-stocks
+          - market: Greek Stocks
+            slug: greek-stocks
+          - market: US ETFs
+            slug: etfs
+          - market: Commodities
+            slug: commodities
+          - market: Crypto
+            slug: crypto
+          - market: Forex
+            slug: forex
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - name: Run paper router (push smoke test, manual full by default)
+        env:
+          SYMBOL_LIMIT: ${{ github.event_name == 'push' && '5' || inputs.limit || '0' }}
+        run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_champion_paper.py "${{ matrix.market }}" --limit "$SYMBOL_LIMIT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: champion-paper-${{ matrix.slug }}
+          path: champion_paper/
