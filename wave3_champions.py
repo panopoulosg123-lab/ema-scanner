@@ -121,7 +121,7 @@ def evaluate(f,market):
             aa,bb,cc=[metrics(x) for x in z]
             if cc["n"]<mins[2] or cc["tickers"]<5:continue
             records.append(dict(rule=p.rule(q),sources=sorted(candidates[q]),train=aa,validation=bb,test=cc,
-               qualified=good(aa,mins[0]) and good(bb,mins[1]) and good(cc,mins[2])))
+               qualified=bool(good(aa,mins[0]) and good(bb,mins[1]) and good(cc,mins[2]))))
         print("CHAMPION_GROUP",market,span,entry,len(qs),len(records),flush=True)
     rank=lambda x:(x["test"]["win_pct"],x["test"]["n"],x["test"]["mean_pct"])
     positive=[x for x in records if x["test"]["mean_pct"]>0]
@@ -130,6 +130,9 @@ def evaluate(f,market):
     raw=max(records,key=rank) if records else None
     pos=max(positive,key=rank) if positive else None
     best=max(qual,key=rank) if qual else None
+    safe=lambda x:"relative" not in x["rule"]["filters"] and "h4" not in x["rule"]["filters"]
+    paper_qualified=max([x for x in qual if safe(x)],key=rank,default=None)
+    paper_positive=max([x for x in positive if safe(x)],key=rank,default=None)
     # More conservative development-only leader among candidates meeting development constraints,
     # regardless of test; list only in the report to show difference.
     dev=[x for x in records if good(x["train"],mins[0]) and good(x["validation"],mins[1])]
@@ -140,12 +143,12 @@ def evaluate(f,market):
     top=sorted(qual,key=rank,reverse=True)[:5]
     return dict(market=market,events=len(f),tickers=int(f.ticker.nunique()),candidate_count=len(candidates),
         sampled_count=len(records),positive_count=len(positive),qualified_count=len(qual),minimum=mins,
-        raw_leader=raw,positive_leader=pos,qualified_leader=best,development_leader=dev_best,
+        raw_leader=raw,positive_leader=pos,qualified_leader=best,developer_only_comparison=dev_best,paper_qualified=paper_qualified,paper_positive=paper_positive,
         controls=controls,top_qualified=top)
 def main(market):
     f=load_data(market);r=evaluate(f,market)
     OUT.mkdir(exist_ok=True)
-    (OUT/"report.json").write_text(json.dumps(r,indent=2,allow_nan=False))
-    print("CHAMPION_REPORT="+json.dumps(r,separators=(",",":"),allow_nan=False),flush=True)
+    (OUT/"report.json").write_text(json.dumps(r,indent=2,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x)))
+    print("CHAMPION_REPORT="+json.dumps(r,separators=(",",":"),allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x)),flush=True)
 if __name__=="__main__":
     a=argparse.ArgumentParser();a.add_argument("market",choices=p.MARKETS);main(a.parse_args().market)
