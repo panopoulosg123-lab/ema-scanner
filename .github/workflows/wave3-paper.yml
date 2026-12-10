@@ -1,0 +1,37 @@
+name: Elliott Wave paper monitor
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Paper-only market
+        type: choice
+        options: [greek, us, all]
+        default: greek
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-paper.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  paper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_paper.py --scope "${{ inputs.scope || 'greek' }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wave3-paper-results
+          path: paper_results/
+          if-no-files-found: error
