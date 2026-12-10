@@ -1,0 +1,55 @@
+name: Elliott nested subwave research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-subwaves.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wave-shard-${{ matrix.shard }}
+          run-id: 48643879817
+          github-token: ${{ github.token }}
+          path: prior
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_subwaves.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subwave-shard-${{ matrix.shard }}
+          path: subwave_results/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: subwave-shard-*
+          path: sub_parts
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_subwaves.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: subwave-research-results
+          path: subwave_results/
+          if-no-files-found: error
