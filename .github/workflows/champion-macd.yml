@@ -1,0 +1,61 @@
+name: Frozen champions plus MACD confirmation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/champion-macd.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - uses: actions/download-artifact@v4
+        with:
+          name: subwave-shard-${{ matrix.shard }}
+          run-id: 48646317671
+          github-token: ${{ github.token }}
+          path: sub
+      - uses: actions/download-artifact@v4
+        with:
+          name: profile-shard-${{ matrix.shard }}
+          run-id: 48652425241
+          github-token: ${{ github.token }}
+          path: profile
+      - run: python -u champion_macd_addon.py scan
+      - uses: actions/upload-artifact@v4
+        with:
+          name: champion-macd-${{ matrix.shard }}
+          path: champion_macd/
+          if-no-files-found: error
+  aggregate:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: champion-macd-*
+          path: parts
+      - run: python -u champion_macd_addon.py aggregate
+      - uses: actions/upload-artifact@v4
+        with:
+          name: champion-macd-results
+          path: champion_macd/
+          if-no-files-found: error
