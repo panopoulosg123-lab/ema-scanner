@@ -1,0 +1,42 @@
+name: Elliott market-specific research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/wave3-market-research.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - market: Greek Stocks
+            slug: greek
+          - market: Forex
+            slug: forex
+          - market: Commodities
+            slug: commodities
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas==2.2.3 numpy yfinance
+      - uses: actions/download-artifact@v4
+        with:
+          name: wide-universe
+          run-id: 48412895237
+          github-token: ${{ github.token }}
+          path: universe
+      - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_market_research.py "${{ matrix.market }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: market-research-${{ matrix.slug }}
+          path: market_research/
+          if-no-files-found: warn
