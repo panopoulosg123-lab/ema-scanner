@@ -1,0 +1,56 @@
+name: Official strategy plus alternative MACD Hook research
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/macd-hook-combined.yml', 'macd_hook_combined.py']
+permissions:
+  contents: read
+concurrency:
+  group: macd-hook-combined-research
+  cancel-in-progress: false
+jobs:
+  scan:
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - run: python macd_hook_combined.py selftest
+      - run: python -u macd_hook_combined.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-hook-${{ matrix.shard }}
+          path: hook_combined_parts/
+          retention-days: 7
+          if-no-files-found: error
+  report:
+    needs: scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: combined-hook-*
+          merge-multiple: true
+          path: hook_combined_parts
+      - run: python -u macd_hook_combined.py merge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-hook-results
+          path: hook_combined_results/
+          retention-days: 30
+          if-no-files-found: error
