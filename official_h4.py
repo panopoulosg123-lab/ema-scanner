@@ -1,6 +1,8 @@
 """Official H4 extension. Same frozen market rules, separately measured intraday bars."""
 import argparse,json,math,os
 from pathlib import Path
+from datetime import date, timedelta
+from dateutil.easter import easter, EASTER_ORTHODOX
 import numpy as np
 import pandas as pd
 import yfinance as yf
@@ -26,13 +28,34 @@ def ts(x):
     return q.tz_localize('UTC') if q.tzinfo is None else q.tz_convert('UTC')
 
 def schedule(market,now,days=730):
+    if market=='Greek Stocks':
+        # ATHEX does not exist in exchange_calendars. Main market regular session:
+        # https://athens.euronext.com/en/trade/trading-model/calendar
+        # Opening tolerance from 10:00 accommodates provider hourly anchoring.
+        # The exchange's 2026 calendar includes Western/Orthodox Easter.
+        years=range((now-pd.Timedelta(days=days)).year,now.year+1)
+        holidays=set()
+        for y in years:
+            holidays.update(date(y,m,d) for m,d in [(1,1),(1,6),(3,25),(5,1),(8,15),(10,28),(12,24),(12,25),(12,26)])
+            east=easter(y,EASTER_ORTHODOX);west=easter(y)
+            holidays.update(east+timedelta(days=k) for k in (-48,-2,1,50))
+            holidays.update(west+timedelta(days=k) for k in (-2,1))
+            if y==2027:holidays.add(date(y,12,31))
+        result=[]
+        for d in pd.date_range((now-pd.Timedelta(days=days)).date(),now.date(),freq='B'):
+            if d.date() in holidays:continue
+            a=(d+pd.Timedelta(hours=10)).tz_localize('Europe/Athens').tz_convert('UTC')
+            b=(d+pd.Timedelta(hours=17,minutes=20)).tz_localize('Europe/Athens').tz_convert('UTC')
+            result.append((a,b))
+        return result
     cal=xc.get_calendar(EQUITY[market])
     s=cal.schedule.loc[(now-pd.Timedelta(days=days)).date().isoformat():now.date().isoformat()]
     return [(ts(a),ts(b)) for a,b in zip(s['open'],s['close'])]
 
 def expected_end(market,now):
     if market in EQUITY:
-        ends=[e for a,b in schedule(market,now,14) for e in (min(a+FOUR,b),b) if e<=now]
+        delay=pd.Timedelta(minutes=30) if market=='Greek Stocks' else pd.Timedelta(0)
+        ends=[e for a,b in schedule(market,now,14) for e in (min(a+FOUR+delay,b),b) if e<=now]
         if not ends:raise ValueError('no completed market session')
         return max(ends)
     return now.floor('4h')
@@ -196,8 +219,9 @@ def merge():
     for m in CONFIG['markets']:
         total=sum(x['market']==m for x in u);ok=sum(r['Market']==m for r in cached.values())
         attempted=sum(x['market']==m for x in obj['items']);success=sum(r['Market']==m for r in rows)
-        coverage[m]=dict(requested=total,usable=ok,attempted=attempted,fresh_usable=success)
-        if attempted and success>=.5*attempted:marks[m]=obj['markets'][m]
+        latest=sum(r['Market']==m and ts(r['Date'])>=ts(obj['markets'][m])-pd.Timedelta(minutes=30) for r in rows) if attempted else 0
+        coverage[m]=dict(requested=total,usable=ok,attempted=attempted,fresh_usable=success,latest_completed=latest)
+        if attempted and latest>=.5*attempted:marks[m]=obj['markets'][m]
     if not rows or len(rows)<.5*len(expected):raise ValueError('H4 coverage below 50%; previous snapshot preserved')
     report=dict(version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
@@ -214,6 +238,8 @@ def selftest():
     b=aggregate(f,'US Stocks',ts('2026-12-11 18:40'),sessions);assert len(b)==1 and b.index[-1]==pd.Timestamp('2026-12-11 18:30')
     bad=f.drop(f.index[1]);c=aggregate(bad,'US Stocks',ts('2026-12-11 21:10'),sessions);assert list(c.hours)==[3]
     for market in EQUITY:assert schedule(market,now_utc(),14)
+    gr=schedule('Greek Stocks',ts('2026-12-28'),10)
+    assert not any(a.tz_convert('Europe/Athens').date()==date(2026,12,24) for a,b in gr)
     print('H4_SESSION_SELFTEST_OK',flush=True)
 
 if __name__=='__main__':
