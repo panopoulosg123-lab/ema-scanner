@@ -2,10 +2,12 @@
 import json, os
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
-from telegram_alerts import send, MARKETS, VERSION
+from telegram_alerts import send, MARKETS
+from scanner_version import RELEASE, VERSION, ELLIOTT_ID
+from telegram_hooks import notify
 STATE=Path('data/telegram_h4_sent.json')
 SNAP=Path('data/latest_h4.json')
-ACTIVATED='official-h4-activation|'+VERSION
+ACTIVATED='official-h4-activation|'+ELLIOTT_ID
 
 def candidates(data,sent,now):
     if data.get('version')!=VERSION or data.get('timeframe')!='H4':raise ValueError('not official H4')
@@ -17,7 +19,7 @@ def candidates(data,sent,now):
         stamp=datetime.fromisoformat(s['date'])
         if stamp.tzinfo is None or not timedelta(0)<=now-stamp<=timedelta(hours=6):continue
         if s['date']!=r['Date']:continue
-        key=f"{VERSION}|{r['Ticker']}|H4|{s['date']}|{s['direction']}"
+        key=f"{ELLIOTT_ID}|{r['Ticker']}|H4|{s['date']}|{s['direction']}"
         if key not in sent:result.append((key,r,s))
     return result
 
@@ -41,7 +43,7 @@ def main():
              f"Πρώτη κάλυψη: {data['successful']}/{data['total']} assets.\n"
              "Ξεχωριστά σήματα H4, χωρίς αλλαγή στην ημερήσια στρατηγική. Η ιστορική επίδοση του ημερήσιου μοντέλου δεν ισχύει αυτομάτως για H4.",token,chat)
         sent[ACTIVATED]=now.isoformat();save();print('H4_ACTIVATION_SENT',flush=True)
-    header='📊 ELLIOTT / EMA / MACD — H4\n';footer='\nΣήματα ανάλυσης, όχι σύσταση ή εντολή.'
+    header=f'📊 Elliott / EMA / MACD • H4 • v{RELEASE}\n';footer='\nΣήματα ανάλυσης, όχι σύσταση ή εντολή.'
     group=[];length=len(header)+len(footer)
     def flush(group):
         if not group:return
@@ -53,6 +55,8 @@ def main():
         if length+n>3500:flush(group);group=[];length=len(header)+len(footer)
         group.append(entry);length+=n
     flush(group);save();print('H4_TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
+
+    notify(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,12,tzinfo=timezone.utc)

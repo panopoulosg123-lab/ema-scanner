@@ -1,17 +1,18 @@
 """Official scanner notifications; no orders, no legacy alerts."""
-import json, os
+import json, os, time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-VERSION='elliott-ema-macd-v1'
+from scanner_version import RELEASE, VERSION, ELLIOTT_ID
+from telegram_hooks import notify
 STATE=Path('data/telegram_sent.json')
 SNAPSHOT=Path('data/latest.json')
 MARKETS={'US Stocks':'ΗΠΑ μετοχές','Greek Stocks':'Ελλάδα μετοχές','US ETFs':'ETFs','Commodities':'Εμπορεύματα','Crypto':'Κρυπτονομίσματα','Forex':'Συνάλλαγμα'}
 ACTIVATED='official-activation|'+VERSION
 
 def candidates(data, sent, now):
-    if data.get('version')!=VERSION: raise ValueError('wrong snapshot version; refusing legacy alerts')
+    if data.get('version')!=VERSION or data.get('timeframe')!='1D': raise ValueError('wrong snapshot version; refusing legacy alerts')
     result=[]
     for row in data['rows']:
         if row.get('Version')!=VERSION: raise ValueError('mixed versions')
@@ -20,7 +21,7 @@ def candidates(data, sent, now):
         date=datetime.fromisoformat(s['date']).date()
         age=(now.date()-date).days
         if date!=datetime.fromisoformat(row['Date']).date() or not 1<=age<=4: continue
-        key=f"{VERSION}|{row['Ticker']}|1D|{s['date']}|{s['direction']}"
+        key=f"{ELLIOTT_ID}|{row['Ticker']}|1D|{s['date']}|{s['direction']}"
         if key not in sent:result.append((key,row,s))
     return result
 
@@ -31,12 +32,18 @@ def digest(row,s):
             f"Επίπεδο stop: {s['stop']:.7g} | στόχος {s['target_r']:g}R | έως {s['holding_bars']} ημερήσιες μπάρες\n"
             f"Επόμενο άνοιγμα: χωρίς επιβεβαιωμένη τιμή εισόδου. Έλεγχος κινδύνου 0,3–20% και ακύρωση σε μη έγκυρο gap.")
 
+_last_send = None
+
 def send(message, token, chat):
+    global _last_send
+    if _last_send is not None:
+        time.sleep(max(0, 1.1 - (time.monotonic() - _last_send)))
     req=Request(f'https://api.telegram.org/bot{token}/sendMessage',
                 data=urlencode({'chat_id':chat,'text':message}).encode(),method='POST')
     try:
         with urlopen(req,timeout=20) as response:result=json.loads(response.read().decode())
         if not result.get('ok'):raise ValueError('rejected')
+        _last_send = time.monotonic()
     except Exception:
         raise RuntimeError('Telegram delivery failed; details hidden') from None
 
@@ -51,13 +58,13 @@ def main():
     def save():
         STATE.parent.mkdir(exist_ok=True);STATE.write_text(json.dumps({'sent':sent},ensure_ascii=False,indent=2))
     if ACTIVATED not in sent:
-        send(f"✅ Επίσημος Elliott / EMA / MACD scanner ενεργοποιήθηκε.\n"
-             f"Κάλυψη: {data['successful']}/{data['total']} assets, έξι αγορές.\n"
-             f"Νέα σήματα μόνο από την αναβαθμισμένη έκδοση · ημερήσια κλεισμένα κεριά.\n"
-             f"Σήματα στην τελευταία σάρωση: {len(rows)}. Ιστορική επιτυχία 63,92%, όχι εγγύηση. Δεν εκτελούνται εντολές.",token,chat)
+        send(f"✅ Elliott / EMA / MACD v{RELEASE} • ενημέρωση Telegram\n"
+             "Οι ανεξάρτητες ενδείξεις MACD Hook (H4, 1D, 1W) εμφανίζονται χωριστά από τα σήματα Elliott (H4, 1D).\n"
+             "Η ιστορική μέση καθαρή απόδοση του αυτόνομου Hook ήταν αρνητική και στα τρία χρονικά πλαίσια. "
+             "Μόνο ειδοποιήσεις, χωρίς αυτόματες συναλλαγές.",token,chat)
         sent[ACTIVATED]=date;save();print('TELEGRAM_ACTIVATION_SENT',flush=True)
     # Chunk complete entries; record only entries whose delivery Telegram accepted.
-    header='📊 ELLIOTT / EMA / MACD — επίσημα ημερήσια σήματα\n'
+    header=f'📊 Elliott / EMA / MACD • 1D • v{RELEASE}\n'
     footer='\nΣήματα ανάλυσης, όχι σύσταση ή εντολή συναλλαγής.'
     group=[];length=len(header)+len(footer)
     def flush(group):
@@ -71,12 +78,13 @@ def main():
         group.append(entry);length+=n
     flush(group);save()
     print('TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
+    notify(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)
     s=dict(direction='LONG',date='2026-12-11',status='pending_next_open',close=100,wave0=80,wave1=105,wave2=90,stop=89,target_r=3,holding_bars=20)
     r=dict(Ticker='TEST',Market='US Stocks',Date=s['date'],Version=VERSION,Signal=s)
-    snap=dict(version=VERSION,rows=[r])
+    snap=dict(version=VERSION,timeframe='1D',rows=[r])
     result=candidates(snap,{},now);assert len(result)==1 and 'TEST' in digest(r,s)
     assert not candidates(snap,{result[0][0]:s['date']},now)
     assert not candidates(snap,{},now+timedelta(days=10))

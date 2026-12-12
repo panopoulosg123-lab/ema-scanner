@@ -11,7 +11,7 @@ import champion_macd_paper as paper
 import wave3_research as w
 from opportunity_hook import opportunities
 
-VERSION = 'elliott-ema-macd-v1'
+from scanner_version import VERSION
 CONFIG = json.loads(Path('champion_macd_policy.json').read_text())
 UNIVERSE = Path('official_universe.json')
 # Preserve non-overlap within the same window as the exact five-year replay.
@@ -111,12 +111,12 @@ def merge(count):
         coverage[market]={'requested':total,'usable':ok}
     if len(rows)<.8*len(items) or any(v['usable']<.5*v['requested'] for v in coverage.values()):
         raise ValueError('insufficient coverage; old snapshot preserved')
-    result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
+    result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
     target=Path('data/latest.json');target.parent.mkdir(exist_ok=True)
     target.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False))
-    print('OFFICIAL_REPORT='+json.dumps({'total':len(items),'usable':len(rows),'coverage':coverage,'signals':sum(r['Signal'] is not None for r in rows)},separators=(',',':')),flush=True)
+    print('OFFICIAL_REPORT='+json.dumps({'total':len(items),'usable':len(rows),'coverage':coverage,'hooks_1D':sum(q['Timeframe']=='1D' for q in result['opportunities']),'hooks_1W':sum(q['Timeframe']=='1W' for q in result['opportunities']),'signals':sum(r['Signal'] is not None for r in rows)},separators=(',',':')),flush=True)
 
 
 def selftest():

@@ -27,6 +27,7 @@ jobs:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
       - run: python official_h4.py selftest && python telegram_h4.py --selftest
+      - run: python -m unittest discover -s tests -p test_hook_delivery.py
       - id: plan
         env:
           EVENT: ${{ github.event_name }}
@@ -102,6 +103,9 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+      - name: Refresh delivery history before notifying
+        if: github.ref == 'refs/heads/main'
+        run: git pull --rebase origin main
       - name: Notify Telegram H4
         if: github.ref == 'refs/heads/main'
         env:

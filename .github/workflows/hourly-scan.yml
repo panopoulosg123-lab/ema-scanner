@@ -23,6 +23,7 @@ jobs:
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
       - run: python -u official_scanner.py selftest
       - run: python telegram_alerts.py --selftest
+      - run: python -m unittest discover -s tests -p test_hook_delivery.py
   scan:
     needs: check
     strategy:
@@ -79,6 +80,9 @@ jobs:
             git pull --rebase origin main
             git push origin HEAD:main
           fi
+      - name: Refresh delivery history before notifying
+        if: github.ref == 'refs/heads/main'
+        run: git pull --rebase origin main
       - name: Notify Telegram from official scanner
         if: github.ref == 'refs/heads/main'
         env:

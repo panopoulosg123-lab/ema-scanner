@@ -145,7 +145,7 @@ def compute(f,t,market,refs):
 def plan(force):
     u=json.loads(UNIVERSE.read_text());now=now_utc()
     old=json.loads(SNAP.read_text()) if SNAP.exists() else {}
-    marks=old.get('market_watermarks',{})
+    marks=old.get('market_watermarks',{}) if old.get('version')==VERSION else {}
     due={}
     for market in CONFIG['markets']:
         if not force and market in ('Forex','Commodities') and (now.dayofweek==5 and now.hour>=4 or now.dayofweek==6 and now.hour<20):continue
@@ -211,6 +211,7 @@ def merge():
     found=[(r['Ticker'],r['Market']) for r in rows]+[(r['ticker'],r['market']) for r in errors]
     if len(found)!=len(expected) or dict(found)!=expected:raise ValueError('H4 coverage mismatch')
     old=json.loads(SNAP.read_text()) if SNAP.exists() else {}
+    if old.get('version')!=VERSION:old={}
     cached={r['Ticker']:r for r in old.get('rows',[]) if r['Ticker'] not in expected}
     # No stale signal from a retained snapshot is sent as fresh.
     for r in cached.values():r['Signal']=None;r['Direction']='NEUTRAL'
@@ -235,7 +236,7 @@ def merge():
         errors=errors,historical_metrics=metrics,history_days=720)
     SNAP.parent.mkdir(exist_ok=True);SNAP.write_text(json.dumps(report,ensure_ascii=False,allow_nan=False))
     print('H4_REPORT='+json.dumps(dict(total=len(u),usable=len(cached),batch_total=len(expected),batch_usable=len(rows),coverage=coverage,
-        signals=sum(r['Signal'] is not None for r in rows),historical_metrics=metrics),separators=(',',':')),flush=True)
+        signals=sum(r['Signal'] is not None for r in rows),hooks_H4=len(recent),historical_metrics=metrics),separators=(',',':')),flush=True)
 
 def selftest():
     f=pd.DataFrame({'Open':100.,'High':102.,'Low':99.,'Close':101.,'Volume':10.},index=pd.date_range('2026-12-11 14:30',periods=7,freq='h',tz='UTC'))
