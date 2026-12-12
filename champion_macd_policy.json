@@ -1,6 +1,6 @@
 {
   "freeze": "2026-12-11",
-  "mode": "paper_only",
+  "mode": "official_alerts_only",
   "macd": [
     12,
     26,

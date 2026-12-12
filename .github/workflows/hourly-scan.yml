@@ -1,15 +1,18 @@
-name: Hourly EMA scan
+name: Official Elliott EMA MACD scanner
 on:
   schedule:
-    - cron: '7 * * * *'
+    - cron: '7 5 * * *'
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/hourly-scan.yml']
 permissions:
   contents: read
 concurrency:
   group: ema-hourly
   cancel-in-progress: false
 jobs:
-  prepare:
+  check:
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -17,19 +20,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Build common manifest
-        env:
-          SCAN_TARGET: '2000'
-        run: python prepare_scan.py
-      - uses: actions/upload-artifact@v4
-        with:
-          name: ema-manifest
-          path: manifest/assets.json
-          retention-days: 2
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - run: python -u official_scanner.py selftest
+      - run: python telegram_alerts.py --selftest
   scan:
-    needs: prepare
+    needs: check
     strategy:
       fail-fast: false
       max-parallel: 18
@@ -39,30 +34,19 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: ema-manifest
-          path: manifest
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-          cache: pip
-      - run: pip install -r requirements.txt
-      - name: Scan assigned assets
-        env:
-          SHARD_INDEX: ${{ matrix.shard }}
-          SHARD_COUNT: '18'
-        run: python worker.py
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - run: python -u official_scanner.py scan --shard ${{ matrix.shard }} --count 18
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: ema-shard-${{ matrix.shard }}
+          name: official-shard-${{ matrix.shard }}
           path: shards/shard-*.json
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 2
-  merge:
-    needs: [prepare, scan]
-    if: always() && needs.prepare.result == 'success'
+  publish:
+    needs: [check, scan]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -71,33 +55,43 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          pattern: ema-shard-*
+          pattern: official-shard-*
           path: shards
           merge-multiple: true
-      - run: python merge_shards.py
-      - name: Publish latest snapshot
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
+      - run: python -u official_scanner.py merge --count 18
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-snapshot
+          path: data/latest.json
+          retention-days: 14
+      - name: Publish official snapshot
+        if: github.ref == 'refs/heads/main'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/latest.json
           if ! git diff --cached --quiet; then
-            git commit -m "Update distributed EMA snapshot"
+            git commit -m "Publish official Elliott EMA MACD snapshot"
             git pull --rebase origin main
             git push origin HEAD:main
           fi
-
-      - name: Notify Telegram on new crossovers
+      - name: Notify Telegram from official scanner
+        if: github.ref == 'refs/heads/main'
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: python telegram_alerts.py
       - name: Save sent-alert history
-        if: always()
+        if: always() && github.ref == 'refs/heads/main'
         run: |
           if [ -f data/telegram_sent.json ]; then
             git add data/telegram_sent.json
             if ! git diff --cached --quiet; then
-              git commit -m "Record Telegram crossover alerts"
+              git commit -m "Record official Telegram alerts"
               git pull --rebase origin main
               git push origin HEAD:main
             fi

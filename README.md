@@ -1,10 +1,6 @@
-# EMA 8/21 Scanner
+# Official Elliott / EMA / MACD scanner
+The sole production market-signal pipeline is `.github/workflows/hourly-scan.yml` (legacy filename, new implementation). It uses the frozen six market-specific `market_macd` rules from `champion_macd_policy.json`, verified by the exact five-year replay (248/388 profitable, 63.918%, historical not prospective). It downloads completed daily OHLCV data and reconstructs causal wave and MACD features; no portfolio or broker execution. It uses the fixed 1,669-symbol universe from backtest run 48412895237, stored permanently as `official_universe.json`. No expired artifact dependency.
 
-Streamlit web scanner for selected US and Greek stocks, crypto, and commodity futures.
+Daily at 05:07 UTC (07:07 Athens winter, 08:07 summer); manual dispatch supported. The old hourly H4/1D/1W crossover notification strategy is retired, not combined with the new tested strategy. Weekly context applies where the selected policy requires it. The final bar must be a new nonoverlapping setup; entry at next open is conditional on valid gap, risk, and positive stop/target. No simulated fill quoted as a real trade. Telegram messages use the existing bot/chat secrets, a versioned key, and persist sent state; no legacy alerts. The first successful live run sends an activation notice even if zero signals. Incomplete coverage fails rather than publishing a misleading snapshot.
 
-## Deploy
-1. Open https://share.streamlit.io/ and sign in with GitHub.
-2. Create app from repository `panopoulosg123-lab/ema-scanner`, branch `main`, entrypoint `app.py`.
-3. Click Deploy.
-
-Uses daily Yahoo Finance data via yfinance; feeds may be delayed, incomplete or rate limited. Displays EMA 8/21 distance, crossovers, and near-threshold status after manual scanning. No push notifications or background monitoring. Not investment advice.
+The Streamlit dashboard reads only official snapshots. Deploy `app.py` from main. Historical backtest code and reports remain for reproducibility, not alternative production versions. Data may be delayed or unavailable. No investment advice or automatic trade execution.

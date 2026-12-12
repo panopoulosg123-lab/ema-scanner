@@ -1,97 +1,89 @@
-"""Send one compact Telegram digest per scan, not one message per asset."""
-import json
-import os
+"""Official scanner notifications; no orders, no legacy alerts."""
+import json, os
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+VERSION='elliott-ema-macd-v1'
+STATE=Path('data/telegram_sent.json')
+SNAPSHOT=Path('data/latest.json')
+MARKETS={'US Stocks':'ΗΠΑ μετοχές','Greek Stocks':'Ελλάδα μετοχές','US ETFs':'ETFs','Commodities':'Εμπορεύματα','Crypto':'Κρυπτονομίσματα','Forex':'Συνάλλαγμα'}
+ACTIVATED='official-activation|'+VERSION
 
-snapshot = Path("data/latest.json")
-state_path = Path("data/telegram_sent.json")
-token = os.getenv("TELEGRAM_BOT_TOKEN", "").strip()
-chat_id = os.getenv("TELEGRAM_CHAT_ID", "").strip()
-if not token or not chat_id:
-    print("Telegram not configured: set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID secrets.")
-    raise SystemExit(0)
-if not snapshot.exists():
-    raise SystemExit("No snapshot found")
+def candidates(data, sent, now):
+    if data.get('version')!=VERSION: raise ValueError('wrong snapshot version; refusing legacy alerts')
+    result=[]
+    for row in data['rows']:
+        if row.get('Version')!=VERSION: raise ValueError('mixed versions')
+        s=row.get('Signal')
+        if not s or s['status']!='pending_next_open':continue
+        date=datetime.fromisoformat(s['date']).date()
+        age=(now.date()-date).days
+        if date!=datetime.fromisoformat(row['Date']).date() or not 1<=age<=4: continue
+        key=f"{VERSION}|{row['Ticker']}|1D|{s['date']}|{s['direction']}"
+        if key not in sent:result.append((key,row,s))
+    return result
 
-data = json.loads(snapshot.read_text(encoding="utf-8"))
-previous = json.loads(state_path.read_text(encoding="utf-8")) if state_path.exists() else {}
-sent = previous.get("sent", {})
-cutoff = (datetime.now(timezone.utc) - timedelta(days=45)).date().isoformat()
-sent = {key: value for key, value in sent.items() if value >= cutoff}
-now = datetime.now(timezone.utc)
-candidates = []
-for row in data.get("rows", []):
+def digest(row,s):
+    label='🟢 LONG' if s['direction']=='LONG' else '🔴 SHORT'
+    return (f"{label} • {row['Ticker']} — {MARKETS[row['Market']]} • {s['date']}\n"
+            f"Κλείσιμο {s['close']:.7g} | κύμα 0/1/2: {s['wave0']:.7g} / {s['wave1']:.7g} / {s['wave2']:.7g}\n"
+            f"Επίπεδο stop: {s['stop']:.7g} | στόχος {s['target_r']:g}R | έως {s['holding_bars']} ημερήσιες μπάρες\n"
+            f"Επόμενο άνοιγμα: χωρίς επιβεβαιωμένη τιμή εισόδου. Έλεγχος κινδύνου 0,3–20% και ακύρωση σε μη έγκυρο gap.")
+
+def send(message, token, chat):
+    req=Request(f'https://api.telegram.org/bot{token}/sendMessage',
+                data=urlencode({'chat_id':chat,'text':message}).encode(),method='POST')
     try:
-        scanned_at = datetime.fromisoformat(row["ScannedAt"].replace("Z", "+00:00"))
-        if (now - scanned_at).total_seconds() > 3 * 3600:
-            continue
-    except (KeyError, ValueError, TypeError):
-        continue
-    for timeframe, values in (("1D", row), ("1W", row.get("Weekly") or {}), ("H4", row.get("H4") or {})):
-        cross = values.get("Alert")
-        if cross not in ("LONG WAVE 3 BREAKOUT", "SHORT WAVE 3 BREAKOUT"):
-            continue
-        date = str(values.get("Date", ""))
-        try:
-            if timeframe == "H4":
-                bar_end = datetime.fromisoformat(date)
-                if bar_end.tzinfo is None or not timedelta(0) <= now - bar_end <= timedelta(hours=8):
-                    continue
-            elif (now.date() - datetime.fromisoformat(date).date()).days > (4 if timeframe == "1D" else 10):
-                continue
-        except ValueError:
-            continue
-        key = f"{row['Ticker']}|{timeframe}|{date}|{cross}"
-        if key not in sent:
-            candidates.append((key, row, timeframe, cross, date))
-
-print(f"New Wave 3 breakout alerts: {len(candidates)}")
-if candidates:
-    bullish = sorted((c for c in candidates if c[3].startswith("LONG")), key=lambda c: (c[2], c[1]["Ticker"]))
-    bearish = sorted((c for c in candidates if c[3].startswith("SHORT")), key=lambda c: (c[2], c[1]["Ticker"]))
-    lines = [
-        "📊 EMA 8/21 + SMA 50 — WAVE 3 BREAKOUT — H4 / 1D / 1W",
-        f"🟢 LONG: {len(bullish)} | 🔴 SHORT: {len(bearish)}",
-        "",
-    ]
-    # Telegram sendMessage supports at most 4096 characters.
-    # Keep one message per scan, with a total count when the list is long.
-    shown = 0
-    for heading, rows in (("🟢 LONG", bullish), ("🔴 SHORT", bearish)):
-        if not rows:
-            continue
-        if len("\n".join(lines + [heading])) > 3650:
-            break
-        lines.append(heading)
-        for _, row, timeframe, signal, date in rows:
-            entry = f"• [{timeframe}] {row['Ticker']} — {row['Name']} — {signal} ({date})"
-            if len("\n".join(lines + [entry])) > 3650:
-                break
-            lines.append(entry)
-            shown += 1
-        lines.append("")
-    if shown < len(candidates):
-        lines.append(f"…και {len(candidates) - shown} ακόμη σήματα BREAKOUT.")
-    lines.append("Δεν αποτελεί επενδυτική σύσταση.")
-    message = "\n".join(lines)
-    payload = urlencode({"chat_id": chat_id, "text": message}).encode("utf-8")
-    request = Request(f"https://api.telegram.org/bot{token}/sendMessage", data=payload, method="POST")
-    try:
-        with urlopen(request, timeout=20) as response:
-            result = json.loads(response.read().decode("utf-8"))
-        if not result.get("ok"):
-            raise ValueError("Telegram rejected digest")
+        with urlopen(req,timeout=20) as response:result=json.loads(response.read().decode())
+        if not result.get('ok'):raise ValueError('rejected')
     except Exception:
-        print("Telegram digest delivery failed (details hidden)")
-        raise SystemExit("Telegram notification failed; alerts remain eligible for retry")
-    for key, row, timeframe, cross, date in candidates:
-        sent[key] = date
-    print(f"Telegram: sent one digest for {len(candidates)} new breakouts")
-else:
-    print("Telegram: no new breakouts; no message sent")
+        raise RuntimeError('Telegram delivery failed; details hidden') from None
 
-state_path.parent.mkdir(exist_ok=True)
-state_path.write_text(json.dumps({"sent": sent}, ensure_ascii=False, indent=2), encoding="utf-8")
+def main():
+    token=os.getenv('TELEGRAM_BOT_TOKEN','').strip();chat=os.getenv('TELEGRAM_CHAT_ID','').strip()
+    if not token or not chat:raise SystemExit('Telegram secrets not configured')
+    data=json.loads(SNAPSHOT.read_text());previous=json.loads(STATE.read_text()) if STATE.exists() else {}
+    now=datetime.now(timezone.utc);date=now.date().isoformat()
+    cutoff=(now-timedelta(days=45)).date().isoformat()
+    sent={k:v for k,v in previous.get('sent',{}).items() if k==ACTIVATED or v>=cutoff}
+    rows=candidates(data,sent,now)
+    def save():
+        STATE.parent.mkdir(exist_ok=True);STATE.write_text(json.dumps({'sent':sent},ensure_ascii=False,indent=2))
+    if ACTIVATED not in sent:
+        send(f"✅ Επίσημος Elliott / EMA / MACD scanner ενεργοποιήθηκε.\n"
+             f"Κάλυψη: {data['successful']}/{data['total']} assets, έξι αγορές.\n"
+             f"Νέα σήματα μόνο από την αναβαθμισμένη έκδοση · ημερήσια κλεισμένα κεριά.\n"
+             f"Σήματα στην τελευταία σάρωση: {len(rows)}. Ιστορική επιτυχία 63,92%, όχι εγγύηση. Δεν εκτελούνται εντολές.",token,chat)
+        sent[ACTIVATED]=date;save();print('TELEGRAM_ACTIVATION_SENT',flush=True)
+    # Chunk complete entries; record only entries whose delivery Telegram accepted.
+    header='📊 ELLIOTT / EMA / MACD — επίσημα ημερήσια σήματα\n'
+    footer='\nΣήματα ανάλυσης, όχι σύσταση ή εντολή συναλλαγής.'
+    group=[];length=len(header)+len(footer)
+    def flush(group):
+        if not group:return
+        send(header+'\n\n'.join(digest(r,s) for _,r,s in group)+footer,token,chat)
+        for k,r,s in group:sent[k]=s['date']
+        save()
+    for entry in rows:
+        n=len(digest(entry[1],entry[2]))+2
+        if length+n>3500:flush(group);group=[];length=len(header)+len(footer)
+        group.append(entry);length+=n
+    flush(group);save()
+    print('TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
+
+def selftest():
+    now=datetime(2026,12,12,tzinfo=timezone.utc)
+    s=dict(direction='LONG',date='2026-12-11',status='pending_next_open',close=100,wave0=80,wave1=105,wave2=90,stop=89,target_r=3,holding_bars=20)
+    r=dict(Ticker='TEST',Market='US Stocks',Date=s['date'],Version=VERSION,Signal=s)
+    snap=dict(version=VERSION,rows=[r])
+    result=candidates(snap,{},now);assert len(result)==1 and 'TEST' in digest(r,s)
+    assert not candidates(snap,{result[0][0]:s['date']},now)
+    assert not candidates(snap,{},now+timedelta(days=10))
+    try:candidates(dict(version='legacy',rows=[r]),{},now)
+    except ValueError:pass
+    else:raise AssertionError('legacy accepted')
+    print('TELEGRAM_SELFTEST_OK')
+if __name__=='__main__':
+    import sys
+    selftest() if '--selftest' in sys.argv else main()

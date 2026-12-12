@@ -260,11 +260,4 @@ def scan(max_items=2000, previous=None):
             "rows":sorted(merged.values(),key=lambda x:x["Distance"]),"errors":errors}
 
 if __name__ == "__main__":
-    target = Path(__file__).parent / "data" / "latest.json"
-    previous = json.loads(target.read_text(encoding="utf-8")) if target.exists() else None
-    result = scan(previous=previous)
-    if result["batch_successful"] == 0:
-        raise SystemExit("No data downloaded this hour; preserve previous snapshot")
-    target.parent.mkdir(parents=True,exist_ok=True)
-    target.write_text(json.dumps(result,ensure_ascii=False,indent=2,allow_nan=False),encoding="utf-8")
-    print(f"Batch: {result['batch_successful']}/{result['batch_total']}; cached {result['successful']} of {result['total']} discovered")
+    raise SystemExit("Legacy scanner CLI retired. Use official_scanner.py or the official GitHub Actions workflow.")
