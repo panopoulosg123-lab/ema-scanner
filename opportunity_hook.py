@@ -24,3 +24,25 @@ def detect(d):
 def latest(d):
     s=detect(d.iloc[-10:])[-1] if len(d)>=10 else 0
     return 'LONG' if s==1 else 'SHORT' if s==-1 else None
+
+def opportunities(frame,ticker,market,timeframe,now):
+    """Report each recent completed bar once in this snapshot, independently of Elliott."""
+    import pandas as pd
+    from wave3_research import averages
+    now=pd.Timestamp(now).tz_convert('UTC').tz_localize(None)
+    frames=[(timeframe,frame)]
+    if timeframe=='1D':
+        weekly=frame.resample('W-SUN').agg(dict(Open='first',High='max',Low='min',Close='last')).dropna()
+        frames.append(('1W',weekly[weekly.index<now.normalize()]))
+    out=[]
+    for tf,f in frames:
+        if len(f)<43:continue
+        dates=f.index
+        limit={'1D':pd.Timedelta(days=1),'1W':pd.Timedelta(days=7),'H4':pd.Timedelta(hours=6)}[tf]
+        clock=now if tf=='H4' else now.normalize()
+        if clock-dates[-1]>limit:continue
+        side=latest(averages(f))
+        if side:
+            out.append(dict(Ticker=ticker,Market=market,Timeframe=tf,Direction=side,
+                            Date=str(dates[-1]) if tf=='H4' else str(dates[-1].date()),Close=float(f.Close.iloc[-1])))
+    return out

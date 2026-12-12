@@ -44,6 +44,15 @@ else:
     side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
+    st.subheader('Ευκαιριακές είσοδοι MACD Hook')
+    st.caption('Ανεξάρτητη παρακολούθηση χωρίς διασταύρωση ή φίλτρα Elliott και τάσης. Το 1D περιλαμβάνει και το τελευταίο κλεισμένο εβδομαδιαίο κερί. Οι ώρες H4 είναι UTC.')
+    if 'opportunities' not in data:
+        st.info('Αναμονή πρώτης σάρωσης Hook.')
+    else:
+        hooks=[q for q in data['opportunities'] if q['Market'] in cats and side in ('ALL',q['Direction']) and search.lower() in q['Ticker'].lower()]
+        if hooks:st.dataframe(pd.DataFrame(hooks),hide_index=True,use_container_width=True)
+        else:st.caption('Δεν βρέθηκε Hook στην τελευταία σάρωση με τις τρέχουσες επιλογές.')
+    st.subheader('Σήματα Elliott')
     rows=[]
     for r in data['rows']:
         if r['Market'] not in cats or (side!='ALL' and r['Direction']!=side) or (only and not r.get('Signal')):continue

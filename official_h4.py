@@ -12,6 +12,7 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from opportunity_hook import opportunities
 VERSION=daily.VERSION
 CONFIG=daily.CONFIG
 UNIVERSE=daily.UNIVERSE
@@ -172,12 +173,16 @@ def scan(index):
                 a=download(t,m,now,sessions.get(m))
                 if len(a)>=250:refs['greek']=a.Close;break
             except Exception:pass
-    rows=[];errors=[];metrics={}
+    hooks=[];rows=[];errors=[];metrics={}
     for j,item in enumerate(items,1):
         t,m=item['ticker'],item['market']
         try:
-            if m=='Greek Stocks' and 'greek' not in refs:raise ValueError('Greek reference unavailable')
             f=download(t,m,now,sessions.get(m))
+            try:
+                if not f.empty:hooks.extend(opportunities(f,t,m,'H4',now))
+            except Exception as exc:
+                print('HOOK_DATA_ERROR',t,type(exc).__name__,flush=True)
+            if m=='Greek Stocks' and 'greek' not in refs:raise ValueError('Greek reference unavailable')
             if len(f)<250:raise ValueError(f'insufficient H4 history: {len(f)}')
             if now-ts(f.index[-1])>pd.Timedelta(days=5):raise ValueError('stale H4 history')
             d=w.averages(f).iloc[-1];e={f'EMA{k}':float(d[f'e{k}']) for k in (8,21,50,200)}
@@ -195,7 +200,7 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
@@ -223,7 +228,9 @@ def merge():
         coverage[m]=dict(requested=total,usable=ok,attempted=attempted,fresh_usable=success,latest_completed=latest)
         if attempted and latest>=.5*attempted:marks[m]=obj['markets'][m]
     if not rows or len(rows)<.5*len(expected):raise ValueError('H4 coverage below 50%; previous snapshot preserved')
-    report=dict(version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
+    recent=[q for q in old.get('opportunities',[]) if q['Ticker'] not in expected and ts(obj['now'])-ts(q['Date'])<=pd.Timedelta(hours=6)]
+    recent.extend(q for p in parts for q in p['opportunities'])
+    report=dict(opportunities=recent,version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
         errors=errors,historical_metrics=metrics,history_days=720)
     SNAP.parent.mkdir(exist_ok=True);SNAP.write_text(json.dumps(report,ensure_ascii=False,allow_nan=False))

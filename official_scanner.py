@@ -9,6 +9,7 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from opportunity_hook import opportunities
 
 VERSION = 'elliott-ema-macd-v1'
 CONFIG = json.loads(Path('champion_macd_policy.json').read_text())
@@ -64,13 +65,17 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
-    rows=[]; errors=[]
+    hooks=[]; rows=[]; errors=[]
     for j,item in enumerate(items,1):
         t,market=item['ticker'],item['market']
         try:
+            f=base.legacy.download(t,end)
+            try:
+                if not f.empty:hooks.extend(opportunities(f,t,market,'1D',pd.Timestamp(end,tz='UTC')))
+            except Exception as exc:
+                print('HOOK_DATA_ERROR',t,type(exc).__name__,flush=True)
             if market=='Greek Stocks' and 'greek' not in refs:
                 raise ValueError('Greek market reference unavailable')
-            f=base.legacy.download(t,end)
             if len(f)<250: raise ValueError('insufficient daily history')
             date=f.index[-1]
             if not 0 < (pd.Timestamp(end)-date).days <= 5:
@@ -88,7 +93,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'index':index,'count':count,'total':len(universe),'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps({'opportunities':hooks,'index':index,'count':count,'total':len(universe),'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
 
 
@@ -106,7 +111,7 @@ def merge(count):
         coverage[market]={'requested':total,'usable':ok}
     if len(rows)<.8*len(items) or any(v['usable']<.5*v['requested'] for v in coverage.values()):
         raise ValueError('insufficient coverage; old snapshot preserved')
-    result={'version':VERSION,'updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
+    result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
     target=Path('data/latest.json');target.parent.mkdir(exist_ok=True)
