@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
           path: universe
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_research.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wave-shard-${{ matrix.shard }}
           path: wave3_results/
@@ -54,7 +54,7 @@ jobs:
           pattern: wave-shard-*
           path: wave_parts
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_research.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wave3-research-results
           path: wave3_results/

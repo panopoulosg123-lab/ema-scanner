@@ -21,7 +21,7 @@ jobs:
           python-version: '3.11'
       - run: pip install -r requirements.txt
       - run: python -u wide_backtest.py prepare
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wide-universe
           path: wide_universe.json
@@ -44,7 +44,7 @@ jobs:
         with:
           name: wide-universe
       - run: python -u wide_backtest.py run --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: wide-shard-${{ matrix.shard }}
@@ -68,7 +68,7 @@ jobs:
           pattern: wide-shard-*
           path: wide_parts
       - run: python -u wide_backtest.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: broad-ema-results
           path: wide_results/

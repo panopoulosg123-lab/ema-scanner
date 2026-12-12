@@ -39,7 +39,7 @@ jobs:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
       - run: python -u official_scanner.py scan --shard ${{ matrix.shard }} --count 18
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: official-shard-${{ matrix.shard }}
           path: shards/shard-*.json
@@ -63,7 +63,7 @@ jobs:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
       - run: python -u official_scanner.py merge --count 18
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: official-snapshot
           path: data/latest.json
