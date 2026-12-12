@@ -1,0 +1,121 @@
+name: Official Elliott EMA MACD H4
+on:
+  schedule:
+    - cron: '45 0,4,8,12,16,20 * * *'
+    - cron: '45 18 * * 1-5'
+    - cron: '15 21 * * 1-5'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/official-h4-scan.yml', 'official_h4.py', 'telegram_h4.py']
+permissions:
+  contents: read
+concurrency:
+  group: ema-hourly
+  cancel-in-progress: false
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    outputs:
+      active: ${{ steps.plan.outputs.active }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
+      - run: python official_h4.py selftest && python telegram_h4.py --selftest
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" = schedule ]; then python official_h4.py plan
+          else python official_h4.py plan --force; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h4-plan
+          path: h4_plan.json
+          retention-days: 2
+  scan:
+    needs: prepare
+    if: needs.prepare.outputs.active == 'true'
+    strategy:
+      fail-fast: false
+      max-parallel: 18
+      matrix:
+        shard: ${{ fromJSON(needs.prepare.outputs.matrix) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: h4-plan
+      - run: python -u official_h4.py scan --shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h4-shard-${{ matrix.shard }}
+          path: h4_shards/shard-*.json
+          retention-days: 2
+          if-no-files-found: error
+  publish:
+    needs: [prepare, scan]
+    if: needs.prepare.outputs.active == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: h4-plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: h4-shard-*
+          merge-multiple: true
+          path: h4_shards
+      - run: python official_h4.py merge
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-h4-snapshot
+          path: data/latest_h4.json
+          retention-days: 14
+      - name: Publish H4 snapshot only
+        if: github.ref == 'refs/heads/main'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/latest_h4.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Publish official H4 snapshot"
+            git pull --rebase origin main
+            git push origin HEAD:main
+          fi
+      - name: Notify Telegram H4
+        if: github.ref == 'refs/heads/main'
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python telegram_h4.py
+      - name: Save H4 alert history
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          if [ -f data/telegram_h4_sent.json ]; then
+            git add data/telegram_h4_sent.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Record official H4 Telegram alerts"
+              git pull --rebase origin main
+              git push origin HEAD:main
+            fi
+          fi

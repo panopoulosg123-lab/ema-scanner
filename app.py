@@ -13,30 +13,33 @@ MARKETS=['US Stocks','Greek Stocks','US ETFs','Commodities','Crypto','Forex']
 @st.cache_resource
 def security_engine():return SecurityEngine()
 @st.cache_data(ttl=120,show_spinner=False)
-def load_snapshot():
+def load_snapshot(timeframe='1D'):
+    file='latest_h4.json' if timeframe=='H4' else 'latest.json'
     try:
-        r=requests.get(SNAPSHOT_URL,timeout=12,headers={'Cache-Control':'no-cache'});r.raise_for_status();d=r.json()
+        r=requests.get(SNAPSHOT_URL.replace('latest.json',file),timeout=12,headers={'Cache-Control':'no-cache'});r.raise_for_status();d=r.json()
         if d.get('version')==VERSION:return d
     except Exception:pass
-    p=Path(__file__).parent/'data'/'latest.json'
+    p=Path(__file__).parent/'data'/file
     if p.exists():
         d=json.loads(p.read_text())
         if d.get('version')==VERSION:return d
     return None
 st.set_page_config(page_title='Elliott EMA MACD Scanner',layout='wide')
 st.title('Επίσημος Elliott / EMA / MACD Scanner')
-st.caption('Ημερήσια κλεισμένα κεριά · EMA 8/21/50/200 · MACD 12/26/9 · έξι αγορές · Yahoo Finance')
+timeframe=st.radio('Χρονικό πλαίσιο',['1D','H4'],horizontal=True)
+st.caption('Ολοκληρωμένα κεριά · EMA 8/21/50/200 · MACD 12/26/9 · έξι αγορές · Yahoo Finance')
+if timeframe=='H4':st.caption('Ξεχωριστή τετράωρη σάρωση· τα μικρότερα κεριά στο κλείσιμο της συνεδρίασης συμπεριλαμβάνονται.')
 guard=security_engine()
-st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL)
+st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
 if st.button('Ανανέωση αποθηκευμένων αποτελεσμάτων'):
     if guard.acquire('refresh',120):load_snapshot.clear()
     else:st.warning('Η ανανέωση περιορίζεται προσωρινά.')
-data=load_snapshot()
+data=load_snapshot(timeframe)
 if data is None:st.info('Αναμένεται η πρώτη επιτυχής επίσημη σάρωση. Δεν εμφανίζονται παλαιά σήματα.')
 else:
     age=(datetime.now(timezone.utc)-datetime.fromisoformat(data['updated_at'])).total_seconds()/3600
     st.caption(f"Τελευταία σάρωση: {data['updated_at']} · {data['successful']}/{data['total']} διαθέσιμα · {len(data['errors'])} σφάλματα λήψης")
-    if age>30:st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
+    if age>(8 if timeframe=='H4' else 30):st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
     cats=st.multiselect('Αγορές',MARKETS,default=MARKETS)
     side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
@@ -50,9 +53,9 @@ else:
     df=pd.DataFrame(rows)
     st.metric('Σήματα στο σύνολο της σάρωσης',sum(r.get('Signal') is not None for r in data['rows']))
     st.dataframe(df,hide_index=True,use_container_width=True)
-    if len(df):st.download_button('Λήψη CSV',df.to_csv(index=False).encode('utf-8-sig'),'elliott_macd_scan.csv','text/csv')
+    if len(df):st.download_button('Λήψη CSV',df.to_csv(index=False).encode('utf-8-sig'),f'elliott_macd_scan_{timeframe}.csv','text/csv')
     st.dataframe(pd.DataFrame(data['coverage']).T, use_container_width=True)
-    st.info('Τα σήματα είναι ανάλυση στο κλείσιμο, όχι εκτελεσμένες συναλλαγές. Η πραγματική τιμή επόμενου ανοίγματος και το gap μπορεί να ακυρώσουν το σήμα. Η ιστορική επιτυχία 63,92% δεν εγγυάται μελλοντική επίδοση.')
+    st.info('Τα σήματα είναι ανάλυση στο κλείσιμο, όχι εκτελεσμένες συναλλαγές. Η πραγματική τιμή επόμενου ανοίγματος και το gap μπορεί να ακυρώσουν το σήμα.'+(' Η ημερήσια ιστορική επίδοση δεν ισχύει για H4.' if timeframe=='H4' else ' Η ιστορική επιτυχία 63,92% δεν εγγυάται μελλοντική επίδοση.'))
 if st.query_params.get('admin')=='preview' and not st.session_state.get('decoy_seen'):
     guard.decoy();st.session_state['decoy_seen']=True;st.info('Preview unavailable.')
 with st.sidebar.expander('Security Dashboard'):
