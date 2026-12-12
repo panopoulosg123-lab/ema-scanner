@@ -58,7 +58,7 @@ jobs:
           github-token: ${{ github.token }}
           path: profile_parts
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_champions.py "${{ matrix.market }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: champion-${{ matrix.slug }}
           path: champion_results/

@@ -34,7 +34,7 @@ jobs:
           github-token: ${{ github.token }}
           path: profile
       - run: python -u champion_macd_addon.py scan
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: champion-macd-${{ matrix.shard }}
           path: champion_macd/
@@ -54,7 +54,7 @@ jobs:
           pattern: champion-macd-*
           path: parts
       - run: python -u champion_macd_addon.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: champion-macd-results
           path: champion_macd/

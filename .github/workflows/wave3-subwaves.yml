@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
           path: prior
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_subwaves.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: subwave-shard-${{ matrix.shard }}
           path: subwave_results/
@@ -48,7 +48,7 @@ jobs:
           pattern: subwave-shard-*
           path: sub_parts
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_subwaves.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: subwave-research-results
           path: subwave_results/
