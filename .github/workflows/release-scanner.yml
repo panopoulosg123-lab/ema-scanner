@@ -1,0 +1,56 @@
+name: Publish scanner v2.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['releases/v2.0.0.md', '.github/workflows/release-scanner.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: release-scanner-2-0-0
+  cancel-in-progress: false
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt requests
+      - name: Check both dashboard views and alert delivery logic offline
+        run: |
+          python -m unittest discover -s tests -p test_hook_delivery.py -v
+          python -m unittest discover -s tests -p test_dashboard_release.py -v
+          python -m unittest discover -s tests -p test_security_engine.py -v
+          python -c "from scanner_version import RELEASE; assert RELEASE == '2.0.0'"
+  publish:
+    needs: verify
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Publish stable release and tag without overwriting an existing version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view v2.0.0 --json url -q .url; then
+            echo "Release already exists"
+            exit 0
+          fi
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v2.0.0" --silent 2>/dev/null; then
+            echo "Refusing to reuse a tag"
+            exit 1
+          fi
+          gh release create v2.0.0 --target "$GITHUB_SHA" --title "Elliott / EMA / MACD Scanner 2.0.0" --notes-file releases/v2.0.0.md
+          gh release view v2.0.0 --json url,isDraft,isPrerelease,tagName
