@@ -2,7 +2,7 @@ name: Publish scanner v2.0.0
 on:
   push:
     branches: [main]
-    paths: ['releases/v2.0.0.md', '.github/workflows/release-scanner.yml']
+    paths: ['releases/v2.0.0.md', '.github/workflows/release-scanner.yml', 'tests/test_dashboard_release.py']
   workflow_dispatch:
 permissions:
   contents: read

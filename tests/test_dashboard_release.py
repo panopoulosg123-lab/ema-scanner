@@ -7,10 +7,12 @@ from unittest.mock import patch
 from streamlit.testing.v1 import AppTest
 from scanner_version import RELEASE, VERSION
 
+ROOT = Path(__file__).resolve().parents[1]
+
 class Dashboard(unittest.TestCase):
     def test_both_snapshots(self):
         for tf,name in [('1D','latest'),('H4','latest_h4')]:
-            data = json.loads(Path('data',name+'.json').read_text())
+            data = json.loads((ROOT / 'data' / (name+'.json')).read_text())
             self.assertEqual(data['version'],VERSION)
             self.assertEqual(data['timeframe'],tf)
             self.assertEqual(len(data['rows']),data['successful'])
@@ -19,7 +21,7 @@ class Dashboard(unittest.TestCase):
             self.assertIsInstance(data['opportunities'],list)
             self.assertTrue(all(h['Timeframe'] in (('1D','1W') if tf=='1D' else ('H4',)) for h in data['opportunities']))
         with patch('requests.get',side_effect=OSError('use release snapshots')), patch('requests.post') as send:
-            app=AppTest.from_file('app.py',default_timeout=30).run()
+            app=AppTest.from_file(str(ROOT / 'app.py'),default_timeout=30).run()
             for tf in ('1D','H4'):
                 if tf=='H4':
                     app.radio[0].set_value(tf).run()
