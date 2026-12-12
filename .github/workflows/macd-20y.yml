@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wide-universe
           run-id: 48412895237
@@ -44,13 +44,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wide-universe
           run-id: 48412895237
           github-token: ${{ github.token }}
           path: universe
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: macd-shard-*
           path: macd_parts
