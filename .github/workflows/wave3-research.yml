@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pandas numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wide-universe
           run-id: 48412895237
@@ -43,13 +43,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pandas numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wide-universe
           run-id: 48412895237
           github-token: ${{ github.token }}
           path: universe
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: wave-shard-*
           path: wave_parts
