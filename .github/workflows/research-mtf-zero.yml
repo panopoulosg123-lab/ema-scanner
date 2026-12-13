@@ -1,8 +1,8 @@
-name: MACD weekly pullback and H4 zero break research
+name: MACD timing around completed daily trigger
 on:
   push:
     branches: ['research/macd-week-day-h4-20261214']
-    paths: ['mtf_zero_events.py', '.github/workflows/research-mtf-zero.yml']
+    paths: ['mtf_zero_timing.py', '.github/workflows/research-mtf-zero.yml']
 permissions:
   contents: read
 jobs:
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
-      - run: python -u mtf_zero_events.py ${{ matrix.part }}
+      - run: python -u mtf_zero_timing.py ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
           name: mtf-part-${{ matrix.part }}
@@ -42,7 +42,7 @@ jobs:
       - run: test "$(find results -name '*.gz' | wc -l)" = 36
       - uses: actions/upload-artifact@v4
         with:
-          name: mtf-event-study
+          name: mtf-timing-study
           path: results/
           retention-days: 14
           if-no-files-found: error
