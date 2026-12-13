@@ -1,0 +1,39 @@
+name: Verify the Piraeus daily resistance after 13 November 2025
+on:
+  push:
+    branches: ['research/macd-week-day-h4-20261214']
+    paths: ['.github/workflows/research-piraeus.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance
+      - run: |
+          python - <<'PY'
+          import pandas as pd,yfinance as yf
+          f=yf.download('TPEIR.AT',start='2019-01-01',end='2026-12-13',interval='1d',auto_adjust=False,actions=True,progress=False,threads=False,timeout=25)
+          if isinstance(f.columns,pd.MultiIndex):f.columns=f.columns.get_level_values(0)
+          if f.index.tz is not None:f.index=f.index.tz_localize(None)
+          f=f.dropna(subset=['Open','High','Low','Close','Adj Close']).sort_index()
+          f['ratio']=f['Adj Close']/f.Close
+          f['adjusted_high']=f.High*f.ratio
+          f['macd']=f['Adj Close'].ewm(span=12,adjust=False).mean()-f['Adj Close'].ewm(span=26,adjust=False).mean()
+          pre=f.loc['2025-09-10':'2025-10-13']
+          z=f.loc['2025-11-14':]
+          print('REFERENCE',pre.High.idxmax(),pre.High.max(),pre.adjusted_high.idxmax(),pre.adjusted_high.max())
+          for col,price in [('High',pre.High.max()),('Close',pre.High.max()),('adjusted_high',pre.adjusted_high.max()),('Adj Close',pre.adjusted_high.max()),('High',7.34784),('Close',7.34784),('adjusted_high',7.34784),('Adj Close',7.34784),('macd',0)]:
+              found=z.loc[z[col]>price]
+              if len(found):
+                  q=found.index[0]
+                  print('FIRST',col,price,q,z.index.get_loc(q)+1,z.loc[q,col])
+          cols=['Open','High','Close','Adj Close','adjusted_high','ratio','macd','Volume']
+          print(f.loc['2025-11-12':'2026-01-15',cols].round(6).to_string())
+          print('DATES',list(f.loc['2025-09-01':'2026-01-31'].index.strftime('%Y%m%d')))
+          print(f.loc['2025-09-01':].query('Dividends>0')[['Close','Dividends']].to_string())
+          PY
