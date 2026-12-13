@@ -1,18 +1,17 @@
-name: Compare existing Elliott Hook and EMA conditions at MACD events
+name: Weekly regime and daily recovery with H4 H2 and ABC
 on:
   push:
     branches: ['research/macd-week-day-h4-20261214']
-    paths: ['mtf_check_rules.py', '.github/workflows/research-mtf-zero.yml']
+    paths: ['fractal_macd.py', '.github/workflows/research-mtf-zero.yml']
 permissions:
   contents: read
-  actions: read
 jobs:
   sample:
     strategy:
-      max-parallel: 12
+      max-parallel: 18
       fail-fast: false
       matrix:
-        part: [0,1,2,3,4,5,6,7,8,9,10,11]
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -23,13 +22,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
-      - uses: actions/download-artifact@v4
-        with:
-          github-token: ${{ github.token }}
-          run-id: 49170501617
-          name: mtf-event-study
-          path: event_study
-      - run: python -u mtf_check_rules.py ${{ matrix.part }}
+      - run: python -u fractal_macd.py ${{ matrix.part }}
       - uses: actions/upload-artifact@v4
         with:
           name: mtf-part-${{ matrix.part }}
@@ -46,10 +39,10 @@ jobs:
           pattern: mtf-part-*
           merge-multiple: true
           path: results
-      - run: test "$(find results -name '*.gz' | wc -l)" = 12
+      - run: test "$(find results -name '*.gz' | wc -l)" = 36
       - uses: actions/upload-artifact@v4
         with:
-          name: mtf-rules-study
+          name: fractal-macd-study
           path: results/
           retention-days: 14
           if-no-files-found: error
