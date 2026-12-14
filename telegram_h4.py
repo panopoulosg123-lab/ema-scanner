@@ -5,6 +5,7 @@ from pathlib import Path
 from telegram_alerts import send, MARKETS
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
 from telegram_hooks import notify
+from telegram_v3 import notify_extra
 STATE=Path('data/telegram_h4_sent.json')
 SNAP=Path('data/latest_h4.json')
 ACTIVATED='official-h4-activation|'+ELLIOTT_ID
@@ -24,7 +25,8 @@ def candidates(data,sent,now):
     return result
 
 def digest(r,s):
-    return (f"{'🟢 LONG' if s['direction']=='LONG' else '🔴 SHORT'} • {r['Ticker']} — {MARKETS[r['Market']]}\n"
+    note='Νέα κατεύθυνση παρακολούθησης (ομάδα με αρνητικό ιστορικό μέσο)\n' if s.get('additional') else ''
+    return note+(f"{'🟢 LONG' if s['direction']=='LONG' else '🔴 SHORT'} • {r['Ticker']} — {MARKETS[r['Market']]}\n"
             f"H4 κλείσιμο (UTC): {s['date'].replace('T',' ').replace('+00:00','')} | Τιμή: {s['close']:.7g}\n"
             f"Κύματα 0/1/2: {s['wave0']:.7g} / {s['wave1']:.7g} / {s['wave2']:.7g}\n"
             f"Stop: {s['stop']:.7g} | Στόχος {s['target_r']:g}R | έως {s['holding_bars']} μπάρες H4\n"
@@ -41,7 +43,7 @@ def main():
     if ACTIVATED not in sent:
         send(f"✅ Τετράωρη ανάλυση H4 ενεργοποιήθηκε στον επίσημο Elliott / EMA / MACD scanner.\n"
              f"Πρώτη κάλυψη: {data['successful']}/{data['total']} assets.\n"
-             "Ξεχωριστά σήματα H4, χωρίς αλλαγή στην ημερήσια στρατηγική. Η ιστορική επίδοση του ημερήσιου μοντέλου δεν ισχύει αυτομάτως για H4.",token,chat)
+             "Αυτόνομες ενδείξεις, χωρίς αυτόματες συναλλαγές. Η ιστορική επίδοση του ημερήσιου μοντέλου δεν ισχύει αυτομάτως για H4.",token,chat)
         sent[ACTIVATED]=now.isoformat();save();print('H4_ACTIVATION_SENT',flush=True)
     header=f'📊 Elliott / EMA / MACD • H4 • v{RELEASE}\n';footer='\nΣήματα ανάλυσης, όχι σύσταση ή εντολή.'
     group=[];length=len(header)+len(footer)
@@ -57,6 +59,7 @@ def main():
     flush(group);save();print('H4_TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
 
     notify(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_extra(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,12,tzinfo=timezone.utc)

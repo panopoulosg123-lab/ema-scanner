@@ -13,6 +13,8 @@ import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
 from opportunity_hook import opportunities
+import signal_history as tracking
+import v3_signals as multi
 VERSION=daily.VERSION
 CONFIG=daily.CONFIG
 UNIVERSE=daily.UNIVERSE
@@ -72,8 +74,10 @@ def clean(f):
     f.Volume=f.Volume.fillna(0)
     return f
 
-def aggregate(f,market,now,sessions=None):
+def aggregate(f,market,now,sessions=None,hours=4):
     """Labels are close timestamps UTC. Stocks use session-anchored bars, including the final shorter exchange candle."""
+    if hours not in (2,4):raise ValueError("unsupported intraday bar")
+    duration=pd.Timedelta(hours=hours)
     f=clean(f);now=ts(now)
     if market in EQUITY:
         sessions=schedule(market,now) if sessions is None else sessions
@@ -90,10 +94,10 @@ def aggregate(f,market,now,sessions=None):
         valid&=(f.index.asi8-first)%HOUR.value==0
         f=f.iloc[np.flatnonzero(valid)].copy();pos=pos[valid];first=first[valid]
         if not len(f):raise ValueError('no aligned regular-session hours')
-        start=first+((f.index.asi8-first)//FOUR.value)*FOUR.value
-        end=np.minimum(start+FOUR.value,closes[pos])
+        start=first+((f.index.asi8-first)//duration.value)*duration.value
+        end=np.minimum(start+duration.value,closes[pos])
     else:
-        start=f.index.floor('4h').asi8;end=start+FOUR.value
+        start=f.index.floor(f'{hours}h').asi8;end=start+duration.value
     frame=f.assign(bucket=pd.to_datetime(end,utc=True),start=start,stamp=f.index.asi8)
     frame=frame[frame.bucket<=now-pd.Timedelta(minutes=5)]
     if frame.empty:raise ValueError('no completed H4 windows')
@@ -107,17 +111,18 @@ def aggregate(f,market,now,sessions=None):
     else:
         # FX/futures can have maintenance breaks and short opening/closing buckets.
         # Retain only contiguous observed hours, never unfinished UTC buckets.
-        ok=(out.hours>=1)&(out.hours<=4)&consecutive
+        ok=(out.hours>=1)&(out.hours<=hours)&consecutive
     out=out.loc[ok,COLS+['hours']].copy()
     out.index=out.index.tz_localize(None)
     return out
 
-def download(t,market,now,sessions=None):
+def download(t,market,now,sessions=None,include_raw=False):
     for attempt in range(2):
         try:
             f=yf.download(t,start=(now-pd.Timedelta(days=720)).to_pydatetime(),end=now.to_pydatetime(),
                           interval='1h',auto_adjust=True,progress=False,threads=False,timeout=25,prepost=False)
-            return aggregate(f,market,now,sessions)
+            bars=aggregate(f,market,now,sessions)
+            return (bars,f) if include_raw else bars
         except Exception:
             if attempt:raise
 
@@ -148,7 +153,7 @@ def compute_one(f,t,market,refs,policy):
             'wave0':float(r['wave0']),'wave1':float(r['wave1']),'wave2':float(r['wave2']),'stop':float(r['stop']),
             'close':price,'indicative_risk_pct':100*sgn*(price-r['stop'])/price,
             'target_r':float(rule['exit'].split('_')[0][1:]),'holding_bars':int(rule['exit'].split('_')[1]),
-            'gate':policy['gate'],'entry_rule':rule['entry'],'filters':rule['filters'],'status':'pending_next_open'}
+            'additional':policy is daily.OPPOSITE[market], 'gate':policy['gate'],'entry_rule':rule['entry'],'filters':rule['filters'],'status':'pending_next_open'}
         break
     return trades,signal
 
@@ -184,10 +189,29 @@ def scan(index):
                 if len(a)>=250:refs['greek']=a.Close;break
             except Exception:pass
     hooks=[];rows=[];errors=[];metrics={}
+    indications=[];context_errors=[];settled={};book=tracking.read(SNAP)
+    checked=0;contexts=0
     for j,item in enumerate(items,1):
         t,m=item['ticker'],item['market']
         try:
-            f=download(t,m,now,sessions.get(m))
+            ss=sessions.get(m)
+            f,raw=download(t,m,now,ss,include_raw=True)
+            try:settled[t]=tracking.resolve(book,t,f,'H4',now)
+            except Exception as exc:print('PENDING_H4',t,type(exc).__name__)
+            if len(f)>=101 and pd.Timedelta(0)<=now-ts(f.index[-1])<=pd.Timedelta(hours=6):
+                try:
+                    def context():
+                        nonlocal contexts
+                        two=aggregate(raw,m,now,ss,hours=2)
+                        day=base.legacy.download(t,(now+pd.Timedelta(days=1)).date().isoformat())
+                        ctx=multi.context(day,two,ss,f.index[-1])
+                        contexts+=1
+                        return ctx
+                    more,err=multi.detect(f,t,m,context)
+                    indications.extend(more);checked+=1
+                    if err:context_errors.append(dict(ticker=t,reason=err))
+                except Exception as exc:
+                    context_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
                 if not f.empty:hooks.extend(opportunities(f,t,m,'H4',now))
             except Exception as exc:
@@ -210,7 +234,7 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
@@ -244,6 +268,13 @@ def merge():
     report=dict(opportunities=recent,version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
         errors=errors,historical_metrics=metrics,history_days=720)
+    report['indications']=[q for p in parts for q in p['indications']]
+    report['context_errors']=[q for p in parts for q in p['context_errors']]
+    report['checked']=sum(p['checked'] for p in parts)
+    report['contexts']=sum(p['contexts'] for p in parts)
+    tracking.update(report,old,parts)
+    print('V3_H4',dict(checked=report['checked'],contexts=report['contexts'],context_errors=len(report['context_errors']),
+          indications=len(report['indications']),combinations=len(report['combinations']),stats=len(report['forward_stats'])))
     SNAP.parent.mkdir(exist_ok=True);SNAP.write_text(json.dumps(report,ensure_ascii=False,allow_nan=False))
     print('H4_REPORT='+json.dumps(dict(total=len(u),usable=len(cached),batch_total=len(expected),batch_usable=len(rows),coverage=coverage,
         signals=sum(r['Signal'] is not None for r in rows),hooks_H4=len(recent),historical_metrics=metrics),separators=(',',':')),flush=True)

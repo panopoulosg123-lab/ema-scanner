@@ -7,6 +7,7 @@ import streamlit as st
 from security_engine import SecurityEngine
 
 from scanner_version import VERSION, RELEASE
+from v3_signals import LABELS
 SNAPSHOT_URL='https://raw.githubusercontent.com/panopoulosg123-lab/ema-scanner/main/data/latest.json'
 WORKFLOW_URL='https://github.com/panopoulosg123-lab/ema-scanner/actions/workflows/hourly-scan.yml'
 MARKETS=['US Stocks','Greek Stocks','US ETFs','Commodities','Crypto','Forex']
@@ -56,19 +57,44 @@ else:
             st.dataframe(hf,hide_index=True,use_container_width=True)
             st.download_button('Λήψη Hook CSV',hf.to_csv(index=False).encode('utf-8-sig'),f'macd_hook_{timeframe}.csv','text/csv')
         else:st.caption('Δεν βρέθηκε Hook στην τελευταία σάρωση με τις τρέχουσες επιλογές.')
+    if timeframe=='H4':
+        st.subheader('Αυτόνομες ενδείξεις τετραώρου')
+        st.caption('Η κρυφή απόκλιση και η διάσπαση σημείου που όρισε ο MACD δεν χρειάζονται Elliott. Ο συγχρονισμός χρησιμοποιεί εβδομάδα, ημέρα, 4ωρο και 2ωρο. Η επιβεβαίωση EMA ελέγχει τα τρία προηγούμενα κεριά.')
+        if data.get('context_errors'):
+            st.warning(f"Ελλιπής έλεγχος πολλαπλών χρονικών πλαισίων σε {len(data['context_errors'])} τίτλους.")
+        vv=[{**r,'Strategy':LABELS.get(r['Strategy'],r['Strategy'])} for r in data.get('indications',[]) if
+            r['Market'] in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]
+        if vv:
+            vf=pd.DataFrame(vv)
+            st.dataframe(vf,hide_index=True,use_container_width=True)
+            st.download_button('Λήψη ενδείξεων CSV',vf.to_csv(index=False).encode('utf-8-sig'),'observations_h4.csv','text/csv')
+        else:st.caption('Δεν υπάρχουν νέες ενδείξεις στην τελευταία παρτίδα με αυτά τα φίλτρα.')
+    names={q['Ticker']:q['Market'] for q in data['rows']+data.get('opportunities',[])+data.get('indications',[])}
+    combos=[r for r in data.get('combinations',[]) if names.get(r['Ticker']) in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]
+    if combos:
+        st.subheader('Πολλαπλές ενδείξεις στο ίδιο κερί')
+        st.dataframe(pd.DataFrame(combos),hide_index=True,use_container_width=True)
+    stats=[r for r in data.get('forward_stats',[]) if r['Market'] in cats and side in ('ALL',r['Direction'])]
+    if stats:
+        with st.expander('Αποτελέσματα παρακολούθησης από την έκδοση 3.0'):
+            st.caption('Ανά αγορά και κατεύθυνση, ανεξάρτητα από αναζήτηση τίτλου. Μόνο καταγεγραμμένα σήματα. Υποθετική είσοδος στο επόμενο άνοιγμα, κόστος 0,30%. Οι συνδυασμοί μετρούν την απόδοση 20 κεριών, όχι συναλλαγές λογαριασμού.')
+            sf=pd.DataFrame(stats)
+            st.dataframe(sf,hide_index=True,use_container_width=True)
+            st.download_button('Λήψη στατιστικών CSV',sf.to_csv(index=False).encode('utf-8-sig'),f'forward_{timeframe}.csv','text/csv')
     st.subheader('Σήματα Elliott')
+    st.caption('Και οι δύο κατευθύνσεις ανά αγορά. Οι έξι πρόσθετες κατευθύνσεις παρακολούθησης είχαν ως ομάδα αρνητική μέση απόδοση στην ιστορική δοκιμή 1D και H4.')
     rows=[]
     for r in data['rows']:
         if r['Market'] not in cats or (side!='ALL' and r['Direction']!=side) or (only and not r.get('Signal')):continue
         if search.lower() not in (r['Ticker']+' '+r['Name']).lower():continue
         s=r.get('Signal') or {}
-        rows.append({**{k:v for k,v in r.items() if k not in ('Signal','Version','ScannedAt')},'Wave0':s.get('wave0'),'Wave1':s.get('wave1'),'Wave2':s.get('wave2'),'Stop':s.get('stop'),'TargetR':s.get('target_r'),'MaxBars':s.get('holding_bars'),'MACD rule':s.get('gate')})
+        rows.append({**{k:v for k,v in r.items() if k not in ('Signal','Version','ScannedAt')},'Νέα κατεύθυνση':s.get('additional'),'Wave0':s.get('wave0'),'Wave1':s.get('wave1'),'Wave2':s.get('wave2'),'Stop':s.get('stop'),'TargetR':s.get('target_r'),'MaxBars':s.get('holding_bars'),'MACD rule':s.get('gate')})
     df=pd.DataFrame(rows)
     st.metric('Σήματα στο σύνολο της σάρωσης',sum(r.get('Signal') is not None for r in data['rows']))
     st.dataframe(df,hide_index=True,use_container_width=True)
     if len(df):st.download_button('Λήψη CSV',df.to_csv(index=False).encode('utf-8-sig'),f'elliott_macd_scan_{timeframe}.csv','text/csv')
     st.dataframe(pd.DataFrame(data['coverage']).T, use_container_width=True)
-    st.info('Τα σήματα είναι ανάλυση στο κλείσιμο, όχι εκτελεσμένες συναλλαγές. Η πραγματική τιμή επόμενου ανοίγματος και το gap μπορεί να ακυρώσουν το σήμα.'+(' Η ημερήσια ιστορική επίδοση δεν ισχύει για H4.' if timeframe=='H4' else ' Η ιστορική επιτυχία 63,92% δεν εγγυάται μελλοντική επίδοση.'))
+    st.info('Τα σήματα είναι ανάλυση στο κλείσιμο, όχι εκτελεσμένες συναλλαγές. Η πραγματική τιμή επόμενου ανοίγματος και το gap μπορεί να ακυρώσουν το σήμα.'+(' Η ημερήσια ιστορική επίδοση δεν ισχύει για H4.' if timeframe=='H4' else ' Καμία ιστορική επίδοση δεν εγγυάται μελλοντικό αποτέλεσμα.'))
 if st.query_params.get('admin')=='preview' and not st.session_state.get('decoy_seen'):
     guard.decoy();st.session_state['decoy_seen']=True;st.info('Preview unavailable.')
 with st.sidebar.expander('Security Dashboard'):

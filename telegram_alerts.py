@@ -6,6 +6,7 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
 from telegram_hooks import notify
+from telegram_v3 import notify_extra
 STATE=Path('data/telegram_sent.json')
 SNAPSHOT=Path('data/latest.json')
 MARKETS={'US Stocks':'ΗΠΑ μετοχές','Greek Stocks':'Ελλάδα μετοχές','US ETFs':'ETFs','Commodities':'Εμπορεύματα','Crypto':'Κρυπτονομίσματα','Forex':'Συνάλλαγμα'}
@@ -27,6 +28,7 @@ def candidates(data, sent, now):
 
 def digest(row,s):
     label='🟢 LONG' if s['direction']=='LONG' else '🔴 SHORT'
+    if s.get('additional'):label+=' • Νέα κατεύθυνση παρακολούθησης (ομάδα με αρνητικό ιστορικό μέσο)'
     return (f"{label} • {row['Ticker']} — {MARKETS[row['Market']]} • {s['date']}\n"
             f"Κλείσιμο {s['close']:.7g} | κύμα 0/1/2: {s['wave0']:.7g} / {s['wave1']:.7g} / {s['wave2']:.7g}\n"
             f"Επίπεδο stop: {s['stop']:.7g} | στόχος {s['target_r']:g}R | έως {s['holding_bars']} ημερήσιες μπάρες\n"
@@ -59,9 +61,10 @@ def main():
         STATE.parent.mkdir(exist_ok=True);STATE.write_text(json.dumps({'sent':sent},ensure_ascii=False,indent=2))
     if ACTIVATED not in sent:
         send(f"✅ Elliott / EMA / MACD v{RELEASE} • ενημέρωση Telegram\n"
-             "Οι ανεξάρτητες ενδείξεις MACD Hook (H4, 1D, 1W) εμφανίζονται χωριστά από τα σήματα Elliott (H4, 1D).\n"
-             "Η ιστορική μέση καθαρή απόδοση του αυτόνομου Hook ήταν αρνητική και στα τρία χρονικά πλαίσια. "
-             "Μόνο ειδοποιήσεις, χωρίς αυτόματες συναλλαγές.",token,chat)
+             "Elliott και στις δύο κατευθύνσεις σε έξι αγορές. Τα Hook παραμένουν αυτόνομα.\n"
+             "Στο H4: κρυφή απόκλιση, συγχρονισμός MACD, διάσπαση επιπέδου και επιβεβαίωση EMA.\n"
+             "Οι έξι νέες κατευθύνσεις Elliott είχαν αρνητικό μέσο αποτέλεσμα ως ομάδα και στα δύο πλαίσια. "
+             "Ενδείξεις παρακολούθησης, όχι αυτόματες συναλλαγές.",token,chat)
         sent[ACTIVATED]=date;save();print('TELEGRAM_ACTIVATION_SENT',flush=True)
     # Chunk complete entries; record only entries whose delivery Telegram accepted.
     header=f'📊 Elliott / EMA / MACD • 1D • v{RELEASE}\n'
@@ -79,6 +82,7 @@ def main():
     flush(group);save()
     print('TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
     notify(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)

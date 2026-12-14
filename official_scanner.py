@@ -10,6 +10,7 @@ import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
 from opportunity_hook import opportunities
+import signal_history as tracking
 
 from scanner_version import VERSION
 CONFIG = json.loads(Path('champion_macd_policy.json').read_text())
@@ -64,7 +65,7 @@ def latest_one(f,ticker,market,refs,policy):
                 'close':close, 'indicative_risk_pct':100*float(risk),
                 'target_r':float(rule['exit'].split('_')[0][1:]),
                 'holding_bars':int(rule['exit'].split('_')[1]),
-                'gate':policy['gate'], 'entry_rule':rule['entry'], 'filters':rule['filters'],
+                'additional':policy is OPPOSITE[market], 'gate':policy['gate'], 'entry_rule':rule['entry'], 'filters':rule['filters'],
                 'status':'pending_next_open'}
     return None
 
@@ -84,10 +85,13 @@ def scan_shard(index, count):
             except Exception:
                 pass
     hooks=[]; rows=[]; errors=[]
+    book=tracking.read('data/latest.json');settled={}
     for j,item in enumerate(items,1):
         t,market=item['ticker'],item['market']
         try:
             f=base.legacy.download(t,end)
+            try:settled[t]=tracking.resolve(book,t,f,'1D',end)
+            except Exception as exc:print('PENDING_DAILY',t,type(exc).__name__)
             try:
                 if not f.empty:hooks.extend(opportunities(f,t,market,'1D',pd.Timestamp(end,tz='UTC')))
             except Exception as exc:
@@ -111,7 +115,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'opportunities':hooks,'index':index,'count':count,'total':len(universe),'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps({'settled':settled,'opportunities':hooks,'index':index,'count':count,'total':len(universe),'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
 
 
@@ -133,6 +137,8 @@ def merge(count):
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
     target=Path('data/latest.json');target.parent.mkdir(exist_ok=True)
+    tracking.update(result,{'observations':tracking.read(target)},parts)
+    print('V3_DAILY_STATS',len(result['forward_stats']),len(result['combinations']))
     target.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_REPORT='+json.dumps({'total':len(items),'usable':len(rows),'coverage':coverage,'hooks_1D':sum(q['Timeframe']=='1D' for q in result['opportunities']),'hooks_1W':sum(q['Timeframe']=='1W' for q in result['opportunities']),'signals':sum(r['Signal'] is not None for r in rows)},separators=(',',':')),flush=True)
 
