@@ -1,0 +1,50 @@
+name: v2 alerts vs MTF filter and MTF addition (research only)
+on:
+  push:
+    branches: ['research/macd-week-day-h4-20261214']
+    paths: ['compare_live_mtf.py', '.github/workflows/research-live-mtf.yml']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      max-parallel: 16
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - if: matrix.part == 0
+        run: python compare_live_mtf.py test
+      - run: python -u compare_live_mtf.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alert-compare-${{ matrix.part }}
+          path: comparison_parts/
+          retention-days: 1
+          if-no-files-found: error
+  collect:
+    needs: compare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: alert-compare-*
+          merge-multiple: true
+          path: results
+      - run: test "$(find results -name '*.gz' | wc -l)" = 32
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mtf-v2-comparison
+          path: results/
+          retention-days: 7
+          if-no-files-found: error
