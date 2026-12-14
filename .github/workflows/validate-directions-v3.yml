@@ -24,7 +24,7 @@ jobs:
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
       - run: git show HEAD^:official_h4.py > v2_reference.py
       - run: python -u audit_v3_directions.py ${{ matrix.part }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: directional-${{ matrix.part }}
           path: directions/
@@ -47,7 +47,7 @@ jobs:
           merge-multiple: true
           path: directions
       - run: python audit_v3_directions.py collect
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: comparison-v3
           path: directions/*.csv
