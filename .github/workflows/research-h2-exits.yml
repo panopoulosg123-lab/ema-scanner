@@ -1,0 +1,87 @@
+name: Exit-only study - frozen decisions and external ticker check
+on:
+  push:
+    branches: ['research/macd-week-day-h4-20261214']
+    paths: ['h2_exit_paths.py', 'h2_exit_replay.py', '.github/workflows/research-h2-exits.yml']
+permissions:
+  contents: read
+jobs:
+  universe:
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance requests
+      - uses: actions/download-artifact@v4
+        with:
+          name: h2-study-results
+          path: h2_data
+          github-token: ${{ github.token }}
+          run-id: 49183946029
+      - run: python h2_exit_replay.py
+      - run: python h2_exit_paths.py prepare
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exit-pool
+          path: exit_pool.json
+          retention-days: 7
+  sample:
+    needs: universe
+    strategy:
+      max-parallel: 12
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: exit-pool
+      - run: python -u h2_exit_paths.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exit-part-${{ matrix.part }}
+          path: exit_parts/
+          if-no-files-found: error
+          retention-days: 2
+  collect:
+    needs: sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' 
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: exit-part-*
+          merge-multiple: true
+          path: results
+      - run: test "$(find results -name '*.gz' | wc -l)" = 24
+      - run: python h2_exit_replay.py results
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exit-study-results
+          path: results/
+          retention-days: 14
+          if-no-files-found: error
