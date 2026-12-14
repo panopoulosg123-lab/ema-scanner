@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
           path: prior
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_asset_profiles.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: profile-shard-${{ matrix.shard }}
           path: asset_profile_results/
@@ -64,7 +64,7 @@ jobs:
           pattern: profile-shard-*
           path: profile_parts
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u wave3_asset_profiles.py aggregate --market "${{ matrix.market }}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: asset-profile-${{ matrix.slug }}
           path: asset_profile_results/
