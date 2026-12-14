@@ -1,0 +1,70 @@
+name: H2 warning and H4 entries - new tickers and replication
+on:
+  push:
+    branches: ['research/macd-week-day-h4-20261214']
+    paths: ['h2_warning_study.py', '.github/workflows/research-h2-warning.yml']
+permissions:
+  contents: read
+jobs:
+  universe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance requests
+      - run: python check_hidden_divergence.py && python check_h2_warning.py
+      - run: python h2_warning_study.py pool
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h2-pool
+          path: h2_pool.json
+          retention-days: 7
+  sample:
+    needs: universe
+    strategy:
+      max-parallel: 18
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          name: h2-pool
+      - run: python -u h2_warning_study.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h2-part-${{ matrix.part }}
+          path: h2_parts/
+          if-no-files-found: error
+          retention-days: 2
+  collect:
+    needs: sample
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: h2-part-*
+          merge-multiple: true
+          path: results
+      - run: test "$(find results -name '*.gz' | wc -l)" = 36
+      - uses: actions/upload-artifact@v4
+        with:
+          name: h2-study-results
+          path: results/
+          retention-days: 14
+          if-no-files-found: error
