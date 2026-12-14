@@ -1,4 +1,4 @@
-"""Official single-policy Elliott/EMA/MACD daily alert scanner (no broker orders)."""
+"""Official two-direction Elliott/EMA/MACD daily alert scanner (no broker orders)."""
 import argparse
 import json
 from datetime import datetime, timezone, timedelta
@@ -18,8 +18,26 @@ UNIVERSE = Path('official_universe.json')
 base.FREEZE = pd.Timestamp('2021-12-09')
 
 
+OPPOSITE = json.loads(Path('elliott_opposite.json').read_text())
+
+
+def policies(market):
+    # Side-specific cooldowns: a second route must never suppress the v2 route.
+    a,b=CONFIG['markets'][market],OPPOSITE[market]
+    if {a['rule']['side'],b['rule']['side']}!={'LONG','SHORT'}:
+        raise ValueError('incomplete Elliott directions')
+    return a,b
+
+
 def latest_signal(f, ticker, market, refs):
-    policy = CONFIG['markets'][market]
+    for policy in policies(market):
+        result=latest_one(f,ticker,market,refs,policy)
+        if result is not None:
+            return result
+    return None
+
+
+def latest_one(f,ticker,market,refs,policy):
     rule = policy['rule']
     g = base.candidate_signals(f, ticker, market, rule, refs).reset_index(drop=True)
     if g.empty:
@@ -129,7 +147,9 @@ def selftest():
         for cut in (1000,1300,1600):
             z=f.iloc[:cut];refs={'greek':z.Close}
             signal=latest_signal(z,'TEST',market,refs)
-            if signal: assert signal['date']==str(z.index[-1].date()) and signal['gate']==policy['gate']
+            if signal:
+                match=next(v for v in policies(market) if v['rule']['side']==signal['direction'])
+                assert signal['date']==str(z.index[-1].date()) and signal['gate']==match['gate']
     print('OFFICIAL_SELFTEST_OK',flush=True)
 
 if __name__=='__main__':

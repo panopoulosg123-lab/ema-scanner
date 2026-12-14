@@ -1,0 +1,54 @@
+name: Elliott v3 - compare both sides with v2
+on:
+  push:
+    branches: ['release/3.0.0-multisignal-20261214']
+    paths: ['audit_v3_directions.py', '.github/workflows/validate-directions-v3.yml']
+permissions:
+  contents: read
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - run: git show HEAD^:official_h4.py > v2_reference.py
+      - run: python -u audit_v3_directions.py ${{ matrix.part }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: directional-${{ matrix.part }}
+          path: directions/
+          retention-days: 1
+  report:
+    needs: replay
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: directional-*
+          merge-multiple: true
+          path: directions
+      - run: python audit_v3_directions.py collect
+      - uses: actions/upload-artifact@v4
+        with:
+          name: comparison-v3
+          path: directions/*.csv
+          retention-days: 14

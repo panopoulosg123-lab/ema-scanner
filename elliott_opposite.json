@@ -1,0 +1,83 @@
+{
+  "US Stocks": {
+    "rule": {
+      "span": 5,
+      "entry": "wave1",
+      "side": "SHORT",
+      "filters": [
+        "ema_cross",
+        "five",
+        "weekly"
+      ],
+      "exit": "r3_20"
+    },
+    "gate": "hist_direction"
+  },
+  "Greek Stocks": {
+    "rule": {
+      "span": 3,
+      "entry": "wave1",
+      "side": "SHORT",
+      "filters": [
+        "gr_cmf",
+        "gr_rs20",
+        "weekly"
+      ],
+      "exit": "r1.5_60"
+    },
+    "gate": "hist_direction"
+  },
+  "US ETFs": {
+    "rule": {
+      "span": 8,
+      "entry": "break3",
+      "side": "SHORT",
+      "filters": [
+        "abc",
+        "adx",
+        "five"
+      ],
+      "exit": "r1.5_60"
+    },
+    "gate": "cross5"
+  },
+  "Commodities": {
+    "rule": {
+      "span": 5,
+      "entry": "wave1",
+      "side": "SHORT",
+      "filters": [
+        "cmd_volume",
+        "weekly"
+      ],
+      "exit": "r1.5_20"
+    },
+    "gate": "phase_wave2"
+  },
+  "Crypto": {
+    "rule": {
+      "span": 2,
+      "entry": "wave1",
+      "side": "LONG",
+      "filters": [
+        "crypto_bb_expand",
+        "crypto_vol_stable"
+      ],
+      "exit": "r1.5_20"
+    },
+    "gate": "hist_direction"
+  },
+  "Forex": {
+    "rule": {
+      "span": 5,
+      "entry": "ema",
+      "side": "SHORT",
+      "filters": [
+        "convergence",
+        "macd_div"
+      ],
+      "exit": "r1.5_60"
+    },
+    "gate": "hist_direction"
+  }
+}

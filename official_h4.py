@@ -122,7 +122,17 @@ def download(t,market,now,sessions=None):
             if attempt:raise
 
 def compute(f,t,market,refs):
-    policy=CONFIG['markets'][market];rule=policy['rule']
+    records=[]; signal=None
+    for policy in daily.policies(market):
+        trades,latest=compute_one(f,t,market,refs,policy)
+        records.extend(trades)
+        if latest:
+            if signal:raise ValueError('conflicting Elliott geometry')
+            signal=latest
+    return records,signal
+
+def compute_one(f,t,market,refs,policy):
+    rule=policy['rule']
     g=base.candidate_signals(f,t,market,rule,refs).reset_index(drop=True)
     if g.empty:return [],None
     feat=pd.DataFrame(addon.indicators(f,g))
