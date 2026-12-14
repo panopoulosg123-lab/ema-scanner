@@ -1201,6 +1201,8 @@
     "CXT|1D|2026-12-11|LONG WAVE 3 BREAKOUT": "2026-12-11",
     "official-activation|elliott-ema-macd-v1": "2026-12-12",
     "elliott-ema-macd-v1|ARL|1D|2026-12-11|LONG": "2026-12-11",
-    "official-activation|elliott-ema-macd-v2.0.0": "2026-12-12"
+    "official-activation|elliott-ema-macd-v2.0.0": "2026-12-12",
+    "official-activation|elliott-ema-macd-v3.0.0": "2026-12-14",
+    "elliott-ema-macd-v1|VIO.AT|1D|2026-12-11|SHORT": "2026-12-11"
   }
 }
