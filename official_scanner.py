@@ -10,6 +10,7 @@ import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
 from opportunity_hook import opportunities
+from v3_signals import daily_classic
 import signal_history as tracking
 
 from scanner_version import VERSION
@@ -84,7 +85,7 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
-    hooks=[]; rows=[]; errors=[]
+    hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
     for j,item in enumerate(items,1):
         t,market=item['ticker'],item['market']
@@ -96,6 +97,15 @@ def scan_shard(index, count):
                 if not f.empty:hooks.extend(opportunities(f,t,market,'1D',pd.Timestamp(end,tz='UTC')))
             except Exception as exc:
                 print('HOOK_DATA_ERROR',t,type(exc).__name__,flush=True)
+            # Run independently, even when Elliott history or references are unavailable.
+            try:
+                if not f.empty:
+                    classic = daily_classic(f,t,market,end)
+                    if classic is not None:
+                        indications.append(classic)
+            except Exception as exc:
+                classic_errors.append(t)
+                print('CLASSIC_DATA_ERROR',t,type(exc).__name__,flush=True)
             if market=='Greek Stocks' and 'greek' not in refs:
                 raise ValueError('Greek market reference unavailable')
             if len(f)<250: raise ValueError('insufficient daily history')
@@ -115,7 +125,9 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'settled':settled,'opportunities':hooks,'index':index,'count':count,'total':len(universe),'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps({'settled':settled,'opportunities':hooks,'indications':indications,
+                                'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
+                                'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
 
 
@@ -136,6 +148,9 @@ def merge(count):
     result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
+    result['indications'] = [r for p in parts for r in p['indications']]
+    result['classic_errors'] = [t for p in parts for t in p['classic_errors']]
+    print('CLASSIC_DAILY',len(result['indications']),'ERRORS',len(result['classic_errors']),flush=True)
     target=Path('data/latest.json');target.parent.mkdir(exist_ok=True)
     tracking.update(result,{'observations':tracking.read(target)},parts)
     print('V3_DAILY_STATS',len(result['forward_stats']),len(result['combinations']))

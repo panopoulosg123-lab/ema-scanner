@@ -57,17 +57,23 @@ else:
             st.dataframe(hf,hide_index=True,use_container_width=True)
             st.download_button('Λήψη Hook CSV',hf.to_csv(index=False).encode('utf-8-sig'),f'macd_hook_{timeframe}.csv','text/csv')
         else:st.caption('Δεν βρέθηκε Hook στην τελευταία σάρωση με τις τρέχουσες επιλογές.')
-    if timeframe=='H4':
-        st.subheader('Αυτόνομες ενδείξεις τετραώρου')
-        st.caption('Η κρυφή απόκλιση και η διάσπαση σημείου που όρισε ο MACD δεν χρειάζονται Elliott. Ο συγχρονισμός χρησιμοποιεί εβδομάδα, ημέρα, 4ωρο και 2ωρο. Η επιβεβαίωση EMA ελέγχει τα τρία προηγούμενα κεριά.')
-        if data.get('context_errors'):
-            st.warning(f"Ελλιπής έλεγχος πολλαπλών χρονικών πλαισίων σε {len(data['context_errors'])} τίτλους.")
+    if timeframe=='H4' or 'indications' in data:
+        if timeframe=='1D':
+            st.subheader('Κλασική απόκλιση MACD στο ημερήσιο')
+            st.caption('Σύγκριση των δύο τελευταίων κορυφών ή πυθμένων, ανεξάρτητα από το πρόσημο του MACD. Η ημερομηνία σήματος είναι το κλείσιμο με διασταύρωση MACD και Signal.')
+            if data.get('classic_errors'):
+                st.warning(f"Ο έλεγχος απόκλισης απέτυχε για {len(data['classic_errors'])} τίτλους.")
+        else:
+            st.subheader('Αυτόνομες ενδείξεις τετραώρου')
+            st.caption('Η κρυφή απόκλιση και η διάσπαση σημείου που όρισε ο MACD δεν χρειάζονται Elliott. Ο συγχρονισμός χρησιμοποιεί εβδομάδα, ημέρα, 4ωρο και 2ωρο. Η επιβεβαίωση EMA ελέγχει τα τρία προηγούμενα κεριά.')
+            if data.get('context_errors'):
+                st.warning(f"Ελλιπής έλεγχος πολλαπλών χρονικών πλαισίων σε {len(data['context_errors'])} τίτλους.")
         vv=[{**r,'Strategy':LABELS.get(r['Strategy'],r['Strategy'])} for r in data.get('indications',[]) if
             r['Market'] in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]
         if vv:
             vf=pd.DataFrame(vv)
             st.dataframe(vf,hide_index=True,use_container_width=True)
-            st.download_button('Λήψη ενδείξεων CSV',vf.to_csv(index=False).encode('utf-8-sig'),'observations_h4.csv','text/csv')
+            st.download_button('Λήψη ενδείξεων CSV',vf.to_csv(index=False).encode('utf-8-sig'),f'observations_{timeframe.lower()}.csv','text/csv')
         else:st.caption('Δεν υπάρχουν νέες ενδείξεις στην τελευταία παρτίδα με αυτά τα φίλτρα.')
     names={q['Ticker']:q['Market'] for q in data['rows']+data.get('opportunities',[])+data.get('indications',[])}
     combos=[r for r in data.get('combinations',[]) if names.get(r['Ticker']) in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]

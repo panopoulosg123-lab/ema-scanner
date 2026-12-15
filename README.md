@@ -4,6 +4,12 @@
 
 Both Elliott directions are active on 1D and H4. Keep base policies in champion_macd_policy.json and the six independently editable opposite policies in elliott_opposite.json. Opposite directions are marked for observation: their aggregate historical returns were negative. Standalone H4 indications include hidden divergence, four-timeframe alignment, structural price breaks and the strict three-bar + EMA follow-up. Delivery uses the existing Telegram credentials. The app shows forward observations and combinations. No broker integration.
 
+## Daily regular MACD divergence
+
+The independent 1D observation compares the two most recent confirmed price highs or lows. A higher high with a lower MACD is bearish. A lower low with a higher MACD is bullish. Sample MACD (12, 26, 9) on each price extreme's own date, regardless of sign. The closing MACD/Signal cross confirms the preceding phase and starts the next. A touch alone does not count. Only the previous UTC date can trigger an alert in the daily run.
+
+The alert carries both dates, prices and MACD readings, plus the confirmation date. The scanner records it with its own Telegram delivery key and can show simultaneous observations. Elliott, Hook and H4 hidden divergence keep their own rules. A divergence does not establish a wave count.
+
 ## Independent MACD Hook notifications
 
 The scanner sends independent MACD Hook observations to the existing Telegram destination for H4, daily (1D) and weekly (1W) candles. The Elliott strategy remains separate. It runs on 1D and H4 with market-specific rules and stable delivery keys. No orders are placed.

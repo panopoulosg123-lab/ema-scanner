@@ -7,6 +7,7 @@ from opportunity_hook import latest as latest_hook
 
 WINDOW=20
 LABELS={
+    'classic':'Κλασική απόκλιση MACD',
     'hidden':'🟡 Κρυφή απόκλιση',
     'fractal':'🟢 Συγχρονισμός MACD 1W/1D/H4/H2',
     'swing':'🔵 Διάσπαση επιπέδου MACD',
@@ -14,6 +15,41 @@ LABELS={
     'elliott':'Elliott','hook':'MACD Hook',
 }
 def side(s):return 'LONG' if s==1 else 'SHORT'
+
+def daily_classic(f, ticker, market, today):
+    """Only yesterday's close can confirm a new 1D divergence. Dates are UTC."""
+    cutoff = pd.Timestamp(today).normalize()
+    f = f.loc[f.index < cutoff]
+    if f.empty or f.index[-1] != cutoff - pd.Timedelta(days=1):
+        return None
+    points = macd_pivots(f)
+    last = len(f) - 1
+    if last not in points:
+        return None
+
+    # macd_pivots keys are confirmation bars. Sample MACD at the actual
+    # High/Low of each completed phase, never on its confirmation bar.
+    kind, k, price = points[last]
+    previous = next((p for i, p in reversed(points.items())
+                     if i < last and p[0] == kind), None)
+    if previous is None:
+        return None
+    _, j, prior = previous
+    # +1 high: higher price, lower MACD. -1 low: lower price, higher MACD.
+    # Always compare consecutive like pivots, regardless of the zero line.
+    if kind * (price - prior) <= 0:
+        return None
+    macd = averages(f).macd
+    m1, m2 = float(macd.iloc[j]), float(macd.iloc[k])
+    close = float(f.Close.iloc[last])
+    if not np.isfinite([prior, price, m1, m2, close]).all() or min(prior, price, close) <= 0:
+        return None
+    if kind * (m2 - m1) >= 0:
+        return None
+    return dict(Strategy='classic', Ticker=ticker, Market=market, Timeframe='1D',
+                Direction=side(-kind), Date=str(f.index[last].date()), Close=close,
+                PriorDate=str(f.index[j].date()), PivotDate=str(f.index[k].date()),
+                Prior=float(prior), Pivot=float(price), MACD1=m1, MACD2=m2)
 
 def price_break(closes,points,s):
     # A level becomes available strictly on its confirmation bar. Fire once

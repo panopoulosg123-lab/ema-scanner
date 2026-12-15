@@ -140,3 +140,89 @@ class Multi(unittest.TestCase):
         self.assertEqual(len(d['forward_stats']),3)
         self.assertTrue(all(x['closed']==1 for x in d['forward_stats']))
         self.assertFalse(tr.resolve(d['observations'],'TEST',f,'H4',NOW))
+
+
+class DailyClassic(unittest.TestCase):
+    def series(self, sign):
+        x = np.arange(281)
+        price = 110 + sign * (.12*x + (9-.02*x)*np.sin(x/6))
+        return pd.DataFrame(dict(Close=price, Low=price-1, High=price+1, Open=price),
+                            index=pd.date_range(end=NOW.date(), periods=len(x)))
+
+    def check(self, f, today=NOW.date()):
+        return v.daily_classic(f, 'TEST', 'US Stocks', today)
+
+    def test_real_cross_no_lookahead_and_no_replay(self):
+        for sign, side in [(1, 'SHORT'), (-1, 'LONG')]:
+            f = self.series(sign)
+            self.assertIsNone(self.check(f, f.index[-2]))
+            row = self.check(f)
+            self.assertEqual(row['Direction'], side)
+            self.assertEqual(row['Date'], '2026-12-13')
+            self.assertLess(row['PriorDate'], row['PivotDate'])
+            self.assertLess(row['PivotDate'], row['Date'])
+            g = v.averages(f)
+            self.assertEqual(row['MACD1'], g.macd.loc[row['PriorDate']])
+            self.assertEqual(row['MACD2'], g.macd.loc[row['PivotDate']])
+            self.assertGreater(sign * g['hist'].iloc[-3], 0)
+            self.assertLess(sign * g['hist'].iloc[-2], 0)
+            self.assertIsNone(self.check(f, NOW.date()+timedelta(days=1)))
+            self.assertIsNone(self.check(f.iloc[:-2]))
+            f.iloc[-1] = 100000
+            self.assertEqual(row, self.check(f))
+
+    def test_any_zero_line_position_and_strict_inequalities(self):
+        for kind in (1, -1):
+            f = self.series(kind).iloc[:-1]
+            g = v.averages(f)
+            pts = {100:(kind,90,100.), 140:(-kind,130,100.), 200:(kind,190,101.),
+                   230:(-kind,215,100.), 279:(kind,274,101.+kind)}
+            with patch.object(v, 'macd_pivots', return_value=pts), patch.object(v, 'averages', return_value=g):
+                for a,b in [(2,1),(-1,-2),(1,-1),(0,-1),(1,0)]:
+                    g.loc[f.index[[190,274]], 'macd'] = [kind*a,kind*b]
+                    row = self.check(f)
+                    self.assertEqual((row['MACD1'],row['MACD2']), (kind*a,kind*b))
+                for a,b in [(1,1),(1,2),(np.nan,1)]:
+                    g.loc[f.index[[190,274]], 'macd'] = [kind*a,kind*b]
+                    self.assertIsNone(self.check(f))
+                g.loc[f.index[[90,190,274]], 'macd'] = [kind*3,kind*2,kind]
+                pts[279] = (kind,274,101.)
+                self.assertIsNone(self.check(f))  # never skip an equal pivot
+                pts[279] = (kind,274,101.-kind)
+                self.assertIsNone(self.check(f))  # hidden pattern is separate
+                del pts[279]
+                self.assertIsNone(self.check(f))
+
+    def test_independent_telegram_confirm_retry_and_dedup(self):
+        for kind in (1,-1):
+            r = self.check(self.series(kind))
+            data = snapshot(tf='1D')
+            data.update(opportunities=[], indications=[r])
+            tr.update(data,{},[])
+            self.assertEqual(data['forward_stats'][0]['Strategy'],'classic')
+            self.assertFalse(data['combinations'])
+            sent, msgs = {}, []
+            def run(callback, now=NOW):
+                notify_extra(data,'1D',sent,now,telegram_alerts.MARKETS,callback,lambda:None)
+            run(msgs.append, NOW+timedelta(days=1))
+            self.assertFalse(msgs)
+            with self.assertRaises(RuntimeError):
+                run(lambda _: (_ for _ in ()).throw(RuntimeError('mock rejection')))
+            self.assertFalse(sent)
+            run(msgs.append)
+            run(msgs.append)
+            self.assertEqual(len(msgs),1)
+            self.assertEqual(list(sent),['v3-classic|1D|TEST|'+r['Direction']+'|'+r['Date']])
+            for s in (r['PriorDate'], r['PivotDate'], r['Date'], 'MACD', 'Signal',
+                      'Καθοδική' if kind==1 else 'Ανοδική'):
+                self.assertIn(s,msgs[0])
+
+    def test_shared_symbol_has_a_distinct_receipt(self):
+        data = snapshot(tf='1D')
+        data['indications'] = [self.check(self.series(1))]
+        tr.update(data,{},[])
+        sent, msgs = {}, []
+        notify_extra(data,'1D',sent,NOW,telegram_alerts.MARKETS,msgs.append,lambda:None)
+        self.assertEqual(len(sent),2)
+        self.assertEqual(sum(k.startswith('v3-classic|') for k in sent),1)
+        self.assertIn('classic + hook', data['combinations'][0]['Strategies'])

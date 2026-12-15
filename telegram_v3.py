@@ -25,7 +25,8 @@ def notify_extra(data,route,sent,now,markets,deliver,save):
     for r in data.get('indications',[]):
         k=identity(r)
         if not k:continue
-        if r['Strategy'] not in ('swing','fractal','hidden','ema3') or r['Market'] not in markets:
+        allowed = {'1D':('classic',), 'H4':('swing','fractal','hidden','ema3')}.get(r['Timeframe'], ())
+        if r['Strategy'] not in allowed or r['Market'] not in markets:
             raise ValueError('unknown strategy or market')
         if not math.isfinite(float(r['Close'])) or float(r['Close'])<=0:raise ValueError('invalid close')
         rows[k].append(r)
@@ -35,6 +36,9 @@ def notify_extra(data,route,sent,now,markets,deliver,save):
     def flush():
         if not batch:return
         deliver(head+'\n\n'.join(msg for msg,keys in batch)+end)
+        accepted = sum(key.startswith('v3-classic|1D|') for _,keys in batch for key in keys)
+        if accepted:
+            print('CLASSIC_TELEGRAM_ACCEPTED',accepted,flush=True)
         for _,keys in batch:
             for key in keys:sent[key]=now.isoformat()
         save();batch.clear()
@@ -52,6 +56,14 @@ def notify_extra(data,route,sent,now,markets,deliver,save):
             if key in sent or key in keys:continue
             label=LABELS[kind]
             if kind=='swing':label+=f" {r['Level']:.7g}"
+            elif kind=='classic':
+                direction = 'Ανοδική' if s=='LONG' else 'Καθοδική'
+                points = 'Πυθμένες' if s=='LONG' else 'Κορυφές'
+                cross = 'πάνω από' if s=='LONG' else 'κάτω από'
+                label=(f"{direction} κλασική απόκλιση MACD (12, 26, 9)\n"
+                       f"{points} {r['PriorDate']} → {r['PivotDate']}\n"
+                       f"Τιμή {r['Prior']:.7g} → {r['Pivot']:.7g} | MACD {r['MACD1']:.7g} → {r['MACD2']:.7g}\n"
+                       f"Στο κλείσιμο ο MACD πέρασε {cross} τη Signal.")
             elif kind=='hidden':label+=f" {r['Prior']:.7g} → {r['Pivot']:.7g}"
             elif kind=='ema3':label+=f" από {r['Origin'][:16]}"
             if r.get('H2Hook'):label+=' • Hook 2ωρου'
