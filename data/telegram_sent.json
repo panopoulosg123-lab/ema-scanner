@@ -1203,6 +1203,11 @@
     "elliott-ema-macd-v1|ARL|1D|2026-12-11|LONG": "2026-12-11",
     "official-activation|elliott-ema-macd-v2.0.0": "2026-12-12",
     "official-activation|elliott-ema-macd-v3.0.0": "2026-12-14",
-    "elliott-ema-macd-v1|VIO.AT|1D|2026-12-11|SHORT": "2026-12-11"
+    "elliott-ema-macd-v1|VIO.AT|1D|2026-12-11|SHORT": "2026-12-11",
+    "elliott-ema-macd-v1|LAMDA.AT|1D|2026-12-14|SHORT": "2026-12-14",
+    "elliott-ema-macd-v1|TITC.AT|1D|2026-12-14|SHORT": "2026-12-14",
+    "elliott-ema-macd-v1|USMF|1D|2026-12-15|SHORT": "2026-12-15",
+    "v3-classic|1D|ZC=F|LONG|2026-12-15": "2026-12-16T01:05:43.588020+00:00",
+    "v3-classic|1D|ZW=F|LONG|2026-12-15": "2026-12-16T01:05:43.588020+00:00"
   }
 }
