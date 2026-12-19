@@ -5,6 +5,7 @@ from pathlib import Path
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
+from daily_squeeze import notify_squeeze
 from ema_synod import notify_synods
 from telegram_hooks import notify
 from telegram_v3 import notify_extra
@@ -85,6 +86,7 @@ def main():
     notify(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)

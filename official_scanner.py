@@ -9,6 +9,7 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from daily_squeeze import scan_squeeze
 from ema_synod import scan_daily
 from opportunity_hook import opportunities
 from v3_signals import daily_classic
@@ -86,12 +87,20 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
+    squeezes=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
     for j,item in enumerate(items,1):
         t,market=item['ticker'],item['market']
         try:
             f=base.legacy.download(t,end)
+            try:
+                if not f.empty:
+                    squeeze = scan_squeeze(f,t,market,end)
+                    if squeeze:
+                        squeezes.append(squeeze)
+            except Exception as exc:
+                print('SQUEEZE_DATA_ERROR',t,type(exc).__name__,flush=True)
             try:
                 synods.extend(scan_daily(f,t,market,end))
             except Exception as exc:
@@ -130,7 +139,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -153,6 +162,8 @@ def merge(count):
     result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
+    result['squeeze_on'] = [r for p in parts for r in p['squeeze_on']]
+    print('SQUEEZE_ON',len(result['squeeze_on']),flush=True)
     result['ema_synods'] = [r for p in parts for r in p['ema_synods']]
     print('EMA_SYNODS',len(result['ema_synods']),flush=True)
     result['indications'] = [r for p in parts for r in p['indications']]
