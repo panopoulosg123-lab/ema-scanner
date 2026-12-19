@@ -39,3 +39,28 @@ class SqueezeTests(unittest.TestCase):
         run(22,out.append)
         self.assertEqual(len(out),1)
         self.assertEqual(out[0].count('ABC'),1)
+
+
+    def test_h4(self):
+        from daily_squeeze import scan_squeeze_h4
+        f = pd.DataFrame({'Close':[110.]+[100.]*20+[100.,130.]},
+                         index=pd.date_range('2026-01-01',periods=23,freq='4h'))
+        f['High']=f.Close+1
+        f['Low']=f.Close-1
+        def scan(i):
+            return scan_squeeze_h4(f,'ABC','US',f.index[i])
+        self.assertIsNone(scan(19))
+        r=scan(20)
+        self.assertEqual(r['date'],'2026-01-04T08:00:00+00:00')
+        self.assertIsNone(scan(21))
+        self.assertIsNone(scan(22))
+        sent={'squeeze-on|1D|ABC|2026-01-04':'prior'}
+        out=[]
+        for hour in (7,15,9,10):
+            notify_squeeze(dict(timeframe='H4',version=VERSION,squeeze_on=[r]),
+                           sent,datetime(2026,1,4,hour,tzinfo=timezone.utc),
+                           {'US':'US'},out.append,lambda:None)
+        self.assertEqual(len(out),1)
+        self.assertIn('H4',out[0])
+        self.assertIn('08:00 UTC',out[0])
+        self.assertEqual(len(sent),2)

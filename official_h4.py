@@ -12,6 +12,7 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from daily_squeeze import scan_squeeze_h4
 from opportunity_hook import opportunities
 import signal_history as tracking
 import v3_signals as multi
@@ -188,6 +189,7 @@ def scan(index):
                 a=download(t,m,now,sessions.get(m))
                 if len(a)>=250:refs['greek']=a.Close;break
             except Exception:pass
+    squeezes=[]
     hooks=[];rows=[];errors=[];metrics={}
     indications=[];context_errors=[];settled={};book=tracking.read(SNAP)
     checked=0;contexts=0
@@ -196,6 +198,12 @@ def scan(index):
         try:
             ss=sessions.get(m)
             f,raw=download(t,m,now,ss,include_raw=True)
+            try:
+                entry = scan_squeeze_h4(f,t,m,now)
+                if entry:
+                    squeezes.append(entry)
+            except Exception as exc:
+                print('SQUEEZE_H4_ERROR',t,type(exc).__name__,flush=True)
             try:settled[t]=tracking.resolve(book,t,f,'H4',now)
             except Exception as exc:print('PENDING_H4',t,type(exc).__name__)
             if len(f)>=101 and pd.Timedelta(0)<=now-ts(f.index[-1])<=pd.Timedelta(hours=6):
@@ -234,7 +242,7 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
@@ -268,6 +276,8 @@ def merge():
     report=dict(opportunities=recent,version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
         errors=errors,historical_metrics=metrics,history_days=720)
+    report['squeeze_on']=[q for p in parts for q in p['squeeze_on']]
+    print('SQUEEZE_ON_H4',len(report['squeeze_on']),flush=True)
     report['indications']=[q for p in parts for q in p['indications']]
     report['context_errors']=[q for p in parts for q in p['context_errors']]
     report['checked']=sum(p['checked'] for p in parts)

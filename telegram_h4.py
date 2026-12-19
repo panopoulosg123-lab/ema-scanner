@@ -4,6 +4,7 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from telegram_alerts import send, MARKETS
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
+from daily_squeeze import notify_squeeze
 from telegram_hooks import notify
 from telegram_v3 import notify_extra
 STATE=Path('data/telegram_h4_sent.json')
@@ -60,6 +61,7 @@ def main():
 
     notify(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_extra(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,12,tzinfo=timezone.utc)
