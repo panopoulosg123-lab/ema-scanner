@@ -52,7 +52,10 @@ def notify_extra(data,route,sent,now,markets,deliver,save):
                 lines.append('🔥 Πολλαπλή ένδειξη: '+' + '.join(LABELS[x] for x in names))
                 keys.append(key)
         for r in rows[k]:
-            kind=r['Strategy'];key='v3-'+kind+'|'+ident
+            kind=r['Strategy']
+            # Suppress standalone classic divergence alerts; retain combinations.
+            if kind=='classic':continue
+            key='v3-'+kind+'|'+ident
             if key in sent or key in keys:continue
             label=LABELS[kind]
             if kind=='swing':label+=f" {r['Level']:.7g}"
