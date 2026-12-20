@@ -1,4 +1,4 @@
-"""Daily and H4 Squeeze ON only. BB SMA20 +/- 2 population SD, KC EMA20 +/- 1.5 Wilder ATR20."""
+"""Daily and H4 Squeeze ON only. BB SMA20 +/- 2 population SD, KC EMA20 +/- 1.0 Wilder ATR20."""
 import numpy as np
 import pandas as pd
 from telegram_hooks import current_bar
@@ -43,7 +43,7 @@ def _scan(f, ticker, market, label):
     tr = pd.concat([f.High-f.Low, (f.High-prev).abs(), (f.Low-prev).abs()], axis=1).max(axis=1)
     seeded = tr.iloc[19:].copy()
     seeded.iloc[0] = tr.iloc[:20].mean()
-    radius = 1.5 * seeded.ewm(alpha=1/20, adjust=False).mean()
+    radius = 1.0 * seeded.ewm(alpha=1/20, adjust=False).mean()
     if entered(*[s.tail(2) for s in (mid-width, mid+width, center-radius, center+radius)]):
         return dict(ticker=ticker, market=market, date=label)
 
