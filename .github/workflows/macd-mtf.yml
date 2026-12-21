@@ -1,0 +1,40 @@
+name: MACD five-timeframe Price Action
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '15 0,2,4,6,8,10,12,14,16,18,20,22 * * 1-5'
+    - cron: '45 9,11,13,15,17,19,21 * * 1-5'
+permissions:
+  contents: write
+concurrency:
+  group: macd-mtf
+  cancel-in-progress: false
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance requests
+      - run: python -m py_compile macd_mtf.py run_macd_mtf.py
+      - name: Scan and notify
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python -u run_macd_mtf.py
+      - name: Persist delivered alerts
+        if: always() && github.ref == 'refs/heads/main'
+        run: |
+          if [ -f data/macd_mtf_sent.json ]; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add data/macd_mtf_sent.json
+            if ! git diff --cached --quiet; then
+              git commit -m "Record MACD MTF Telegram alerts"
+              git pull --rebase origin main
+              git push origin HEAD:main
+            fi
+          fi
