@@ -9,6 +9,7 @@ from daily_squeeze import notify_squeeze
 from ema_synod import notify_synods
 from telegram_hooks import notify
 from telegram_v3 import notify_extra
+from daily_structure_alerts import notify_daily_structure
 STATE=Path('data/telegram_sent.json')
 SNAPSHOT=Path('data/latest.json')
 MARKETS={'US Stocks':'ΗΠΑ μετοχές','Greek Stocks':'Ελλάδα μετοχές','US ETFs':'ETFs','Commodities':'Εμπορεύματα','Crypto':'Κρυπτονομίσματα','Forex':'Συνάλλαγμα'}
@@ -87,6 +88,7 @@ def main():
     notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)
