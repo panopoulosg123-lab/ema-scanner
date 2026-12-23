@@ -59,6 +59,10 @@ def main():
         send("MACD Multi-Timeframe + Price Action: ενεργοποίηση ανεξάρτητης σάρωσης LONG / SHORT.",token,chat)
         sent["activation"]=now.isoformat()
         save()
+    if "activation_beta" not in sent:
+        send("MACD MTF BETA • PAPER TEST • LONG / SHORT • 30m Price Action χωρίς υποχρεωτικό MACD crossover.",token,chat)
+        sent["activation_beta"]=now.isoformat()
+        save()
     universe=json.loads(Path("official_universe.json").read_text())
     ok=0
     for row in universe:
@@ -68,6 +72,7 @@ def main():
             if now-f[3].index[-1]>pd.Timedelta(hours=2):
                 continue
             signal=scan(*f)
+            beta=scan(*f, require_lower_cross=False)
             ok+=1
         except Exception as exc:
             print(symbol,type(exc).__name__,str(exc)[:200],flush=True)
@@ -76,6 +81,12 @@ def main():
             key="|".join([symbol,signal["date"],signal["direction"]])
             if key not in sent:
                 send(f"MACD MTF + Price Action • {signal['direction']} • {symbol}\n2H: {signal['date']} | Close: {signal['price']:.7g}",token,chat)
+                sent[key]=now.isoformat()
+                save()
+        if beta:
+            key="|".join(["BETA",symbol,beta["date"],beta["direction"]])
+            if key not in sent:
+                send(f"MACD MTF BETA • PAPER TEST • {beta['direction']} • {symbol}\n2H: {beta['date']} | Close: {beta['price']:.7g}",token,chat)
                 sent[key]=now.isoformat()
                 save()
     print("MACD MTF evaluated",ok,"of",len(universe),flush=True)
