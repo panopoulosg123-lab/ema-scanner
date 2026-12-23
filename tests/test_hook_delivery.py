@@ -68,6 +68,7 @@ class Delivery(unittest.TestCase):
         self.assertEqual(len(self.sent),140)
         self.assertTrue(all(len(m.encode('utf-16-le'))//2<=4096 for m in self.messages))
 
+    @patch.object(daily, 'notify_daily_structure', new=lambda *args: None)
     def test_full_delivery_with_existing_elliott_keys(self):
         class Clock(datetime):
             @classmethod
