@@ -2,6 +2,7 @@
 import json, os, time
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
@@ -43,14 +44,23 @@ def send(message, token, chat):
     global _last_send
     if _last_send is not None:
         time.sleep(max(0, 1.1 - (time.monotonic() - _last_send)))
+    token, chat = token.strip(), chat.strip()
+    if not token or not chat or any(c.isspace() for c in token):
+        raise RuntimeError('Telegram configuration invalid')
     req=Request(f'https://api.telegram.org/bot{token}/sendMessage',
                 data=urlencode({'chat_id':chat,'text':message}).encode(),method='POST')
     try:
         with urlopen(req,timeout=20) as response:result=json.loads(response.read().decode())
         if not result.get('ok'):raise ValueError('rejected')
         _last_send = time.monotonic()
+    except HTTPError as exc:
+        # Never log the exception, response body or URL (contains the bot token).
+        status = exc.code if type(exc.code) is int and 100 <= exc.code <= 599 else 'unknown'
+        raise RuntimeError(f'Telegram delivery failed: HTTP {status}') from None
+    except (TimeoutError, URLError):
+        raise RuntimeError('Telegram delivery failed: network or timeout') from None
     except Exception:
-        raise RuntimeError('Telegram delivery failed; details hidden') from None
+        raise RuntimeError('Telegram delivery failed: invalid or rejected response') from None
 
 def main():
     token=os.getenv('TELEGRAM_BOT_TOKEN','').strip();chat=os.getenv('TELEGRAM_CHAT_ID','').strip()
