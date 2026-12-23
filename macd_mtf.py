@@ -10,7 +10,7 @@ def macd(frame):
     s = m.ewm(span=9, adjust=False, min_periods=9).mean()
     return pd.DataFrame({'m':m,'s':s,'h':m-s})
 
-def scan(monthly, weekly, daily, h2, m30):
+def scan(monthly, weekly, daily, h2, m30, require_lower_cross=True):
     if len(h2)<2 or len(m30)<5:
         return None
     end, start = h2.index[-1], h2.index[-2]
@@ -48,6 +48,6 @@ def scan(monthly, weekly, daily, h2, m30):
                 level=prices.iloc[pivots[-1]]
                 if sign*m30.Close.iloc[i-1]<=level<sign*m30.Close.iloc[i]:
                     broken=True
-        if crossed and broken:
+        if broken and (crossed or not require_lower_cross):
             return {'direction':direction,'date':end.isoformat(),'price':float(m30.Close.iloc[-1])}
     return None
