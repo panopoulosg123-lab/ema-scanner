@@ -14,6 +14,7 @@ def scan_wave(frame, pivot=5, min_gap=10, max_gap=160):
     s50=c.rolling(50).mean()
     s200=c.rolling(200).mean()
     m=c.ewm(span=12,adjust=False).mean()-c.ewm(span=26,adjust=False).mean()
+    signal=m.ewm(span=9,adjust=False).mean()
     delta=c.diff()
     gain=delta.clip(lower=0).ewm(alpha=1/14,adjust=False,min_periods=14).mean()
     loss=(-delta.clip(upper=0)).ewm(alpha=1/14,adjust=False,min_periods=14).mean()
@@ -26,10 +27,17 @@ def scan_wave(frame, pivot=5, min_gap=10, max_gap=160):
         close=sign*c.to_numpy()
         mom=sign*m.to_numpy()
         osc=(rsi if sign==1 else 100-rsi).to_numpy()
-        lows=[]; highs=[]; setup=None
+        lows=[]; highs=[]; setup=None; cross200=None
         def emit(i,kind,**kw):
             events.append(dict(date=str(f.index[i]),direction='LONG' if sign==1 else 'SHORT',kind=kind,**kw))
         for i in range(2*pivot,len(f)):
+            if sign*(e21.iloc[i-1]-s200.iloc[i-1])<=0<sign*(e21.iloc[i]-s200.iloc[i]):
+                cross200=i
+                emit(i,'ema21_sma200_cross')
+            if sign*(m.iloc[i-1]-signal.iloc[i-1])<=0<sign*(m.iloc[i]-signal.iloc[i]):
+                emit(i,'macd_signal_cross')
+            if mom[i-1]<=0<mom[i]:
+                emit(i,'macd_zero_cross')
             j=i-pivot
             islow=low[j]<min(low[j-pivot:j]) and low[j]<min(low[j+1:i+1])
             ishigh=high[j]>max(high[j-pivot:j]) and high[j]>max(high[j+1:i+1])
@@ -50,6 +58,10 @@ def scan_wave(frame, pivot=5, min_gap=10, max_gap=160):
                             setup=dict(a=a,b=j,h=h,floor=low[j],level=high[h],fired=False)
                             emit(i,'divergence_candidate',pivot=str(f.index[j]),reference=str(f.index[a]),breakout=float(sign*high[h]))
                         break
+                if lows and low[j]>low[lows[-1]] and osc[j]<osc[lows[-1]]:
+                    emit(i,'hidden_rsi_divergence',pivot=str(f.index[j]))
+                if sign*e8.iloc[j]>sign*e21.iloc[j]>sign*s50.iloc[j] and low[j]<=sign*e8.iloc[j] and high[j]>=sign*e21.iloc[j]:
+                    emit(i,'zone_candidate',pivot=str(f.index[j]),zone='BUY' if sign==1 else 'SELL',lower=float(min(e8.iloc[j],e21.iloc[j])),upper=float(max(e8.iloc[j],e21.iloc[j])))
                 lows.append(j)
             if setup is None: continue
             b=setup['b']
@@ -64,6 +76,6 @@ def scan_wave(frame, pivot=5, min_gap=10, max_gap=160):
             rising=sign*(s50.iloc[i]-s50.iloc[i-5])>=0
             hidden= len(ls)>=2 and low[ls[-1]]>low[ls[-2]] and osc[ls[-1]]<osc[ls[-2]]
             if not setup['fired'] and structure and aligned and rising and close[i]>setup['level']:
-                emit(i,'structure_confirmed',breakout=float(sign*setup['level']),rsi_hidden=bool(hidden),macd_positive=bool(mom[i]>0),sma200_opposed=bool(sign*(s200.iloc[i]-s200.iloc[i-5])<0))
+                emit(i,'structure_confirmed',breakout=float(sign*setup['level']),ema21_sma200_since_low=bool(cross200 is not None and cross200>b and sign*(e21.iloc[i]-s200.iloc[i])>0),rsi_hidden=bool(hidden),macd_positive=bool(mom[i]>0),sma200_opposed=bool(sign*(s200.iloc[i]-s200.iloc[i-5])<0))
                 setup['fired']=True
     return sorted(events,key=lambda x:x['date'])
