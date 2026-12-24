@@ -1,0 +1,50 @@
+name: Unified Roblox diagnostic
+on:
+  push:
+    branches: [research/unified-backtest-5y]
+    paths: ['.github/workflows/unified-roblox-diagnostic.yml']
+permissions:
+  contents: read
+jobs:
+  pilot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install pandas numpy yfinance
+      - run: |
+          python - <<'PY'
+          import pandas as pd, yfinance as yf
+          from pathlib import Path
+          Path('research/roblox_diagnostic.py').write_text("\"\"\"Experimental daily LONG reversal; MACD required, RSI optional.\"\"\"\nimport pandas as pd\nfrom research.unified_backtest_metrics import evaluate\n\ndef signals(frame, asset, group, pivot=5):\n    c=frame.Close\n    m=c.ewm(span=12,adjust=False).mean()-c.ewm(span=26,adjust=False).mean()\n    d=c.diff()\n    g=d.clip(lower=0).ewm(alpha=1/14,adjust=False,min_periods=14).mean()\n    l=(-d.clip(upper=0)).ewm(alpha=1/14,adjust=False,min_periods=14).mean()\n    r=100-100/(1+g/l)\n    low=frame.Low.to_numpy()\n    high=frame.High.to_numpy()\n    mom=m.to_numpy()\n    from collections import Counter\n    counts=Counter()\n    lows=[]\n    anchor=None\n    hidden=None\n    candidate=None\n    for i in range(2*pivot,len(frame)):\n        j=i-pivot\n        if low[j]<min(low[j-pivot:j]) and low[j]<min(low[j+1:i+1]):\n            counts['pivots']+=1\n            if anchor is None and lows:\n                a=lows[-1]\n                if low[j]>low[a] and mom[j]<mom[a]:\n                    counts['hidden']+=1\n                    anchor=a\n                    hidden=j\n            elif anchor is not None:\n                if low[j]<low[hidden] and low[j]<low[anchor] and mom[j]>mom[anchor]:\n                    counts['regular']+=1\n                    candidate=(j,max(high[anchor+1:j]),False)\n                elif candidate is not None and low[j]>low[candidate[0]]:\n                    counts['higher_low']+=1\n                    candidate=(candidate[0],candidate[1],True)\n            lows.append(j)\n        if candidate is not None:\n            b,level,hl=candidate\n            if low[i]<low[b]:\n                counts['invalidated']+=1\n                candidate=None\n            elif hl and c.iloc[i]>level:\n                counts['breakout']+=1\n                yield dict(confirmed_at=frame.index[i],direction=1,asset=asset,\n                           group=group,strategy=\"Roblox MACD\",timeframe=\"1D\")\n                # Compare RSI around the same price pivots, never future to confirmation.\n                ra=r.iloc[max(0,anchor-2):anchor+3].min()\n                rb=r.iloc[max(0,b-2):min(i+1,b+3)].min()\n                if pd.notna(ra) and pd.notna(rb) and rb>ra:\n                    yield dict(confirmed_at=frame.index[i],direction=1,asset=asset,\n                               group=group,strategy=\"Roblox MACD + RSI\",timeframe=\"1D\")\n                anchor=hidden=candidate=None\n\n    print('DIAGNOSTIC',asset,dict(counts),flush=True)\n\ndef run(frame,asset,group,cost_bps):\n    return evaluate(frame,signals(frame,asset,group),cost_bps=cost_bps)\n")
+          from research.roblox_diagnostic import run
+          from research.unified_backtest_metrics import summarize
+          from pathlib import Path
+          groups={'Stocks':['SPY','QQQ','AAPL','MSFT','NVDA','RBLX','ETE.AT'],'Crypto':['BTC-USD','ETH-USD'],'Forex':['EURUSD=X','GBPUSD=X','JPY=X'],'Commodities':['GC=F','CL=F','SI=F']}
+          rows=[]
+          for group, symbols in groups.items():
+              for symbol in symbols:
+                  try:
+                      f=yf.download(symbol,start='2018-01-01',end='2026-12-24',auto_adjust=True,progress=False)
+                      if isinstance(f.columns,pd.MultiIndex): f.columns=f.columns.get_level_values(0)
+                      f=f.dropna(subset=['Open','High','Low','Close'])
+                      if len(f)<100: raise ValueError('insufficient bars')
+                      x=run(f,symbol,group,20)
+                      rows.append(x)
+                      print(symbol,len(f),len(x),flush=True)
+                  except Exception as e: print('FAILED',symbol,repr(e),flush=True)
+          if not rows: raise RuntimeError('no data')
+          out=Path('roblox_results');out.mkdir()
+          allrows=pd.concat(rows,ignore_index=True)
+          allrows.to_csv(out/'events.csv',index=False)
+          for k,v in summarize(allrows).items():
+              v.to_csv(out/(k.replace('/','_')+'.csv'),index=False)
+              if k in ['strategy/horizon','strategy/group/horizon']: print(k,v.to_string(index=False))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: roblox-pilot-results
+          path: roblox_results/
