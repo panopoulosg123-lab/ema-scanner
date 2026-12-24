@@ -1,0 +1,14 @@
+name: workflow test number one
+on:
+  push:
+    branches: [research/unified-backtest-5y]
+    paths: ['.github/workflows/workflow-test-number-one.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo 'Workflow test number one successful'
