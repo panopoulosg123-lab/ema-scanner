@@ -1,4 +1,4 @@
-name: Unified Roblox independent patterns pilot
+name: Unified Roblox full universe 5y
 on:
   push:
     branches: [research/unified-backtest-5y]
@@ -8,7 +8,7 @@ permissions:
 jobs:
   pilot:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -25,10 +25,14 @@ jobs:
               return evaluate(f,( {k:v for k,v in e.items() if k!='patterns'} for e in signals(f,symbol,group) if e['confirmed_at']>=pd.Timestamp('2021-12-24') ),cost_bps=cost)
           from research.unified_backtest_metrics import summarize
           from pathlib import Path
-          groups={'Stocks':['SPY','QQQ','AAPL','MSFT','NVDA','RBLX','ETE.AT'],'Crypto':['BTC-USD','ETH-USD'],'Forex':['EURUSD=X','GBPUSD=X','JPY=X'],'Commodities':['GC=F','CL=F','SI=F']}
+          import json, time
+          groups={}
+          for item in json.loads(Path('official_universe.json').read_text()):
+              groups.setdefault(item['market'],[]).append(item['ticker'])
+          coverage=[]
           rows=[]
           for group, symbols in groups.items():
-              for symbol in symbols:
+              for symbol in dict.fromkeys(symbols):
                   try:
                       f=yf.download(symbol,start='2018-01-01',end='2026-12-24',auto_adjust=True,progress=False)
                       if isinstance(f.columns,pd.MultiIndex): f.columns=f.columns.get_level_values(0)
@@ -36,10 +40,15 @@ jobs:
                       if len(f)<100: raise ValueError('insufficient bars')
                       x=run(f,symbol,group,20)
                       rows.append(x)
+                      coverage.append(dict(asset=symbol,group=group,bars=len(f),first=str(f.index[0]),last=str(f.index[-1]),status='ok'))
                       print(symbol,len(f),len(x),flush=True)
-                  except Exception as e: print('FAILED',symbol,repr(e),flush=True)
+                  except Exception as e:
+                      coverage.append(dict(asset=symbol,group=group,status='failed',error=repr(e)))
+                      print('FAILED',symbol,repr(e),flush=True)
           if not rows: raise RuntimeError('no data')
           out=Path('roblox_results');out.mkdir()
+          pd.DataFrame(coverage).to_csv(out/'coverage.csv',index=False)
+          print('COVERAGE',pd.DataFrame(coverage).groupby(['group','status']).size().to_string())
           allrows=pd.concat(rows,ignore_index=True)
           allrows.to_csv(out/'events.csv',index=False)
           for k,v in summarize(allrows).items():
@@ -48,5 +57,5 @@ jobs:
           PY
       - uses: actions/upload-artifact@v4
         with:
-          name: roblox-pilot-results
+          name: roblox-full-results
           path: roblox_results/
