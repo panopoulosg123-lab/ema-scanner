@@ -1,0 +1,27 @@
+name: Unified backtest - EMA baseline stage
+on:
+  push:
+    branches: [research/unified-backtest-5y]
+    paths: ['.github/workflows/unified-backtest-stage1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  ema-baseline:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install -r requirements.txt
+      - run: python -u backtest.py --mode full
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ema-baseline-results
+          path: backtest_results/
+          if-no-files-found: error
