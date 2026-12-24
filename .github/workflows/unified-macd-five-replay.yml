@@ -1,0 +1,150 @@
+name: Replay five-timeframe MACD on stock universe
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/unified-backtest-5y]
+    paths: ['.github/workflows/unified-macd-five-replay.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance requests
+      - run: |
+          export CUTOFF="$(git show -s --format=%cI HEAD)"
+          echo "$CUTOFF"
+          python - ${{ matrix.part }} <<'PY'
+          import sys,json,time
+          import pandas as pd
+          import numpy as np
+          from run_macd_mtf import frames
+          from macd_mtf import macd,scan
+          from pathlib import Path
+          from collections import Counter
+          import os
+          
+          part=int(sys.argv[1])
+          now=pd.Timestamp(os.environ["CUTOFF"])
+          symbols=[r for r in json.loads(Path("official_universe.json").read_text()) if r['market'] in ['US Stocks','Greek Stocks']]
+          out=[]
+          records=[]
+          def replay(r):
+              symbol=r['ticker']
+              tz="Europe/Athens" if symbol.endswith(".AT") else "America/New_York"
+              a,b,c,d,e=frames(symbol,now)
+              dates=e.index.tz_convert(tz).date
+              r.update(first=str(dates[0]),last=str(dates[-1]),n30=len(e),n2=len(d))
+              if min(map(len,[a,b,c,d,e]))<35:
+                  r['status']='warmup'
+                  return
+              if not all(x.index.is_unique and x.index.is_monotonic_increasing for x in [a,b,c,d,e]):
+                  r['status']='bad_index'
+                  return
+              ma,mb,mc,md,me=[macd(x) for x in (a,b,c,d,e)]
+              counts=Counter()
+              trades=[]
+              ia,ib,ic,ie=[x.index.searchsorted(d.index,side='right')-1 for x in (a,b,c,e)]
+              A,B,C,D,E=ma.m.values,mb.m.values,mc.h.values,md.h.values,me.h.values
+              sessions=pd.unique(dates[dates<now.tz_convert(tz).date()])
+              for i in range(34,len(d)):
+                  t=d.index[i]
+                  j,k,l,q=ia[i],ib[i],ic[i],ie[i]
+                  if min(j,k,l,q)<34 or t-d.index[i-1]!=pd.Timedelta(hours=2): continue
+                  if not counts['windows']: r['start']=t.isoformat()
+                  counts['windows']+=1
+                  for sign,side in [(1,'LONG'),(-1,'SHORT')]:
+                      if not (sign*A[j]>0 and sign*B[k]>0): continue
+                      counts[side+'trend']+=1
+                      if not sign*C[l-2]<sign*C[l-1]<sign*C[l]<=0: continue
+                      counts[side+'daily']+=1
+                      if not (sign*D[i-1]<=0<sign*D[i] and sign*md.m.iloc[i]<0 and sign*md.s.iloc[i]<0): continue
+                      counts[side+'h2']+=1
+                      cross=any(sign*E[h-1]<=0<sign*E[h] and sign*me.m.iloc[h]>0 and sign*me.s.iloc[h]>0 for h in range(q-3,q+1))
+                      if cross: counts[side+'cross']+=1
+                      sig=scan(a.iloc[:j+1],b.iloc[:k+1],c.iloc[:l+1],d.iloc[:i+1],e.iloc[:q+1])
+                      if not sig: continue
+                      assert sig['direction']==side and cross
+                      counts[side+'signal']+=1
+                      row=dict(ticker=symbol,market=r['market'],side=side,signal=t.isoformat())
+                      if q+1<len(e):
+                          price=e.Open.iloc[q+1]
+                          row.update(entry=float(price),entry_time=(e.index[q+1]-pd.Timedelta(minutes=30)).isoformat())
+                          pos=sessions.searchsorted(dates[q+1])
+                          for n in [1,5,10,20]:
+                              if pos+n>len(sessions) or not price>0:continue
+                              end=np.where(dates==sessions[pos+n-1])[0][-1]
+                              row['r'+str(n)]=sign*(e.Close.iloc[end]/price-1)
+                      trades.append(row)
+              r.update(counts)
+              r['status']='ok' if counts['windows'] else 'no_window'
+              records.extend(trades)
+          
+          for item in symbols[part::12]:
+              r=dict(ticker=item['ticker'],market=item['market'])
+              try: replay(r)
+              except AssertionError: raise
+              except Exception as ex: r['status']=type(ex).__name__
+              out.append(r)
+          pd.DataFrame(out).to_csv(f'coverage{part}.csv',index=False)
+          if records: pd.DataFrame(records).to_csv(f'trades{part}.csv',index=False)
+          print('STATUS',Counter(r['status'] for r in out),len(records))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mtf-${{ matrix.part }}
+          path: |
+            coverage*.csv
+            trades*.csv
+          retention-days: 2
+  report:
+    needs: scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: mtf-*
+          path: result
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3'
+      - run: |
+          python - <<'PY'
+          import pandas as pd,glob
+          c=pd.concat([pd.read_csv(x) for x in glob.glob('result/coverage*.csv')])
+          assert len(c)==1219
+          print('STATUS',c.groupby(['market','status']).size())
+          for m,g in c[c.status=='ok'].groupby('market'):
+           print('DATES',m,g['first'].min(),g['last'].max(),g.start.min(),g.start.median() if False else g.start.sort_values().iloc[len(g)//2])
+           print('COUNTS',m,g.sum(numeric_only=True).to_dict())
+          print('GREEK',c[(c.market=='Greek Stocks')&(c.status!='ok')].ticker.tolist())
+          p=glob.glob('result/trades*.csv')
+          if p:
+           t=pd.concat([pd.read_csv(x) for x in p]).sort_values('signal')
+           print('TRADES',t.head(60).round(6).to_csv(index=False))
+           t.to_csv('result/all.csv',index=False)
+           for (market,side),g in t.groupby(['market','side']):
+            for n in [1,5,10,20]:
+             if 'r'+str(n) in g:
+              z=g['r'+str(n)].dropna()
+              print('RET',market,side,n,len(z),(z>0).sum(),z.mean(),z.median(),z.min(),z.max())
+          c.to_csv('result/coverage.csv',index=False)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MACD-five-timeframes
+          path: result/
+          retention-days: 30
