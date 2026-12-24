@@ -1,0 +1,129 @@
+name: Unified backtest - daily divergence baseline
+on:
+  workflow_dispatch:
+  push:
+    branches: [research/unified-backtest-5y]
+    paths: ['.github/workflows/unified-backtest-stage2.yml']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0,1,2,3,4,5,6,7,8,9,10,11]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance
+      - run: |
+          python - ${{ matrix.part }} <<'PY'
+          import json
+          from pathlib import Path
+          import pandas as pd
+          import yfinance as yf
+          from structure_reversal import reversals
+          from macd_mtf import macd
+          
+          START = pd.Timestamp("2021-12-23")
+          END = pd.Timestamp("2026-12-23")
+          OUT = Path("backtest_structure")
+          OUT.mkdir(exist_ok=True)
+          rows, coverage = [], []
+          universe = json.loads(Path("official_universe.json").read_text())
+          import sys
+          k=int(sys.argv[1])
+          universe=[v for v in universe if v['market'] in ('US Stocks','Greek Stocks')][k::12]
+          for item in universe:
+              if item["market"] not in ("US Stocks", "Greek Stocks"):
+                  continue
+              ticker = item["ticker"]
+              try:
+                  f = yf.Ticker(ticker).history(start="2020-12-23", end=END.strftime("%Y-%m-%d"), auto_adjust=True)
+                  if f.empty:
+                      raise ValueError("no data")
+                  f.index = f.index.tz_localize(None).normalize()
+                  f = f.sort_index().dropna(subset=["Open","High","Low","Close"])
+                  f = f[~f.index.duplicated()]
+                  if len(f)<40 or f.index[-1]<START: raise ValueError('short')
+                  m = macd(f)
+                  ema8 = f.Close.ewm(span=8,adjust=False).mean()
+                  ema21 = f.Close.ewm(span=21,adjust=False).mean()
+                  sma200 = f.Close.rolling(200).mean()
+                  for e in reversals(f):
+                      d = pd.Timestamp(e["date"])
+                      if d < START or d >= END:
+                          continue
+                      i = f.index.get_loc(d)
+                      s = 1 if e["direction"]=="LONG" else -1
+                      hook = i>=2 and s*m.h.iloc[i-2]>s*m.h.iloc[i-1]>0 and s*m.h.iloc[i]>s*m.h.iloc[i-1] and s*m.m.iloc[i]>0
+                      aligned = s*(ema8.iloc[i]-sma200.iloc[i])>0 and s*(ema21.iloc[i]-sma200.iloc[i])>0
+                      variants = [e["stage"]]
+                      if e["stage"]=="BREAKOUT" and hook and aligned:
+                          variants.append("BREAKOUT_HOOK_MA")
+                      for n in (5,10,20,60):
+                          if i+n>=len(f):
+                              continue
+                          entry = f.Open.iloc[i+1]
+                          if entry<=0:
+                              continue
+                          window = f.iloc[i+1:i+n+1]
+                          ret = s*(window.Close.iloc[-1]/entry-1)
+                          adverse = max(0, 1-window.Low.min()/entry) if s==1 else max(0,window.High.max()/entry-1)
+                          for variant in variants:
+                              rows.append(dict(ticker=ticker,market=item["market"],date=d,direction=e["direction"],variant=variant,horizon=n,ret=ret,adverse=adverse))
+                  coverage.append(dict(ticker=ticker,market=item["market"],status="ok",first=str(f.index[0]),last=str(f.index[-1]),bars=len(f)))
+              except Exception as exc:
+                  coverage.append(dict(ticker=ticker,market=item["market"],status=type(exc).__name__))
+          pd.DataFrame(coverage).to_csv(OUT/f'coverage{k}.csv',index=False)
+          if rows: pd.DataFrame(rows).to_csv(OUT/f'events{k}.csv',index=False)
+          print('Coverage',len(universe),sum(x['status']=='ok' for x in coverage),len(rows))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sample-${{ matrix.part }}
+          path: backtest_structure/*.csv
+          retention-days: 2
+  report:
+    needs: scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sample-*
+          path: results
+          merge-multiple: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: pip install 'pandas==2.2.3' 'numpy<2.3'
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          import pandas as pd
+          p=Path("results")
+          c=pd.concat([pd.read_csv(x) for x in p.glob("coverage*.csv")])
+          print(c.groupby(['market','status']).size())
+          print('missing',','.join(c.loc[c.status!='ok','ticker'])[:700])
+          v=c[c.status=='ok']
+          print('full',v[(v['first']<='2021-12-23')&(v['last']>='2026-12-21')].groupby('market').size())
+          a=pd.concat([pd.read_csv(x) for x in p.glob("events*.csv")])
+          a['win']=a.ret>0
+          a['year']=a.date.str[:4]
+          for keys in [['market','direction','variant','horizon'],['market','direction','variant','year']]:
+           b=a if 'year' not in keys else a[a.horizon==20]
+           s=b.groupby(keys).agg(n=('ret','size'),tickers=('ticker','nunique'),win=('win','mean'),avg=('ret','mean'),median=('ret','median'),mae=('adverse','mean'),worst=('adverse','max'))
+           print(s.round(6).to_csv())
+           s.to_csv(p/('summary_'+keys[-1]+'.csv'))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Daily-Reversal-5Y
+          path: results/
+          retention-days: 30
