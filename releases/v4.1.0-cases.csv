@@ -1,0 +1,73 @@
+frame,key,ticker,date,side
+1D,breakout_hook_ma,SHM,2025-11-26 00:00:00,LONG
+1D,champion_Commodities_LONG,ZO=F,2024-11-01 00:00:00,LONG
+1D,champion_Commodities_SHORT,CT=F,2025-01-31 00:00:00,SHORT
+1D,champion_Crypto_LONG,BCH-USD,2023-12-28 00:00:00,LONG
+1D,champion_Crypto_SHORT,BCH-USD,2022-05-07 00:00:00,SHORT
+1D,champion_Forex_LONG,USDJPY=X,2022-01-31 00:00:00,LONG
+1D,champion_Forex_SHORT,USDJPY=X,2025-04-04 00:00:00,SHORT
+1D,champion_Greek Stocks_LONG,MOH.AT,2022-05-05 00:00:00,LONG
+1D,champion_Greek Stocks_SHORT,MOH.AT,2024-10-14 00:00:00,SHORT
+1D,champion_US ETFs_LONG,MEDI,2024-02-06 00:00:00,LONG
+1D,champion_US ETFs_SHORT,AOK,2022-04-11 00:00:00,SHORT
+1D,champion_US Stocks_LONG,ATMP,2022-03-03 00:00:00,LONG
+1D,champion_US Stocks_SHORT,BST,2023-10-25 00:00:00,SHORT
+1D,ema_breakout,MCHB,2024-10-11 00:00:00,LONG
+1D,ema_confirmed,MEDI,2023-03-03 00:00:00,LONG
+1D,ema_expansion,MEDI,2023-03-06 00:00:00,LONG
+1D,ema_warning,MEDI,2023-04-03 00:00:00,SHORT
+1D,hook_approach_any,MEDI,2024-04-02 00:00:00,SHORT
+1D,hook_approach_no_slow,MEDI,2024-04-02 00:00:00,SHORT
+1D,hook_approach_slow,AOK,2023-12-13 00:00:00,LONG
+1D,hook_brief_cross_any,MEDI,2024-09-30 00:00:00,LONG
+1D,hook_brief_cross_no_slow,MEDI,2025-09-18 00:00:00,LONG
+1D,hook_brief_cross_slow,MEDI,2024-09-30 00:00:00,LONG
+1D,hook_ordinary_cross,MEDI,2023-01-12 00:00:00,LONG
+1D,roblox,AOK,2024-08-13 00:00:00,LONG
+1D,roblox_rsi,AOK,2024-08-13 00:00:00,LONG
+1D,wave_2_break3,MEDI,2023-09-14 00:00:00,LONG
+1D,wave_2_confirmed,MEDI,2023-09-12 00:00:00,LONG
+1D,wave_2_ema,MEDI,2023-09-12 00:00:00,LONG
+1D,wave_2_wave1,MEDI,2023-09-15 00:00:00,LONG
+1D,wave_3_break3,MEDI,2023-09-14 00:00:00,LONG
+1D,wave_3_confirmed,MEDI,2023-09-13 00:00:00,LONG
+1D,wave_3_ema,MEDI,2023-09-13 00:00:00,LONG
+1D,wave_3_wave1,MEDI,2023-09-15 00:00:00,LONG
+1D,wave_5_break3,MEDI,2024-05-14 00:00:00,SHORT
+1D,wave_5_confirmed,MEDI,2024-01-12 00:00:00,LONG
+1D,wave_5_ema,MEDI,2024-03-12 00:00:00,LONG
+1D,wave_5_wave1,MEDI,2024-05-14 00:00:00,SHORT
+1D,wave_8_break3,MEDI,2023-09-11 00:00:00,LONG
+1D,wave_8_confirmed,MEDI,2024-02-06 00:00:00,LONG
+1D,wave_8_ema,MEDI,2023-09-11 00:00:00,LONG
+1D,wave_8_wave1,MEDI,2024-02-16 00:00:00,LONG
+1W,ema_breakout,TOTL,2025-06-15 00:00:00,LONG
+1W,ema_confirmed,AOK,2025-05-04 00:00:00,LONG
+1W,ema_expansion,AOK,2025-05-18 00:00:00,LONG
+1W,ema_warning,AOK,2025-04-27 00:00:00,LONG
+1W,hook_approach_any,AOK,2023-03-26 00:00:00,LONG
+1W,hook_approach_no_slow,AOK,2023-03-26 00:00:00,LONG
+1W,hook_approach_slow,JHHY,2026-02-01 00:00:00,SHORT
+1W,hook_brief_cross_any,JHHY,2026-05-17 00:00:00,SHORT
+1W,hook_brief_cross_no_slow,JHHY,2026-05-17 00:00:00,SHORT
+1W,hook_brief_cross_slow,VTEB,2026-01-11 00:00:00,LONG
+1W,hook_ordinary_cross,MEDI,2023-12-03 00:00:00,LONG
+H4,champion_Commodities_LONG,CT=F,2025-07-25 04:00:00,LONG
+H4,champion_Commodities_SHORT,CT=F,2025-09-30 16:00:00,SHORT
+H4,champion_Crypto_LONG,BCH-USD,2025-03-26 08:00:00,LONG
+H4,champion_Crypto_SHORT,BCH-USD,2025-08-19 16:00:00,SHORT
+H4,champion_Forex_LONG,USDJPY=X,2025-05-08 08:00:00,LONG
+H4,champion_Forex_SHORT,USDJPY=X,2026-04-14 12:00:00,SHORT
+H4,champion_Greek Stocks_LONG,MOH.AT,2025-09-19 14:20:00,LONG
+H4,champion_Greek Stocks_SHORT,BELA.AT,2026-01-27 15:20:00,SHORT
+H4,champion_US ETFs_LONG,ACWV,2026-11-04 18:30:00,LONG
+H4,champion_US ETFs_SHORT,TOTL,2026-11-12 18:30:00,SHORT
+H4,champion_US Stocks_LONG,BST,2025-06-25 20:00:00,LONG
+H4,champion_US Stocks_SHORT,PDS,2026-07-29 17:30:00,SHORT
+H4,hook_approach_any,AOK,2026-09-08 20:00:00,SHORT
+H4,hook_approach_no_slow,VGLT,2025-06-10 20:00:00,LONG
+H4,hook_approach_slow,AOK,2026-09-08 20:00:00,SHORT
+H4,hook_brief_cross_any,VGLT,2026-01-05 21:00:00,LONG
+H4,hook_brief_cross_no_slow,VGLT,2026-01-05 21:00:00,LONG
+H4,hook_brief_cross_slow,VGLT,2026-06-24 17:30:00,LONG
+H4,hook_ordinary_cross,AOK,2025-01-30 18:30:00,LONG

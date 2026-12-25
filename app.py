@@ -1,4 +1,5 @@
 import json
+from zipfile import ZipFile
 from datetime import datetime,timezone
 from pathlib import Path
 import pandas as pd
@@ -8,6 +9,7 @@ from security_engine import SecurityEngine
 
 from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
 from strategy_settings import SETTINGS, EXTRAS
+from historical_rules import proximity, BETA, FX
 from scanner_catalog import FEEDS,catalog,visible,setups,frames
 from v3_signals import LABELS
 SNAPSHOT_URL='https://raw.githubusercontent.com/panopoulosg123-lab/ema-scanner/main/data/latest.json'
@@ -51,29 +53,68 @@ with st.sidebar.expander('Ρυθμίσεις στρατηγικών'):
 with st.expander('Πλήρης κατάλογος στρατηγικών και κανόνων'):
     st.caption('Η λίστα δείχνει τις ρυθμίσεις του σαρωτή, ακόμη και χωρίς σήματα. Η ιστορική απόδοση δεν περιορίζει την εμφάνιση. Οι διασπάσεις Squeeze και EMA Synod ακολουθούν τον αντίστοιχο διακόπτη.')
     st.dataframe(pd.DataFrame(catalog()),hide_index=True)
+    st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
+    st.caption('Forex 1D · ' + ' · '.join(FX))
+    st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
 if st.button('Ανανέωση αποθηκευμένων αποτελεσμάτων'):
     if guard.acquire('refresh',120):load_snapshot.clear();load_feed.clear()
     else:st.warning('Η ανανέωση περιορίζεται προσωρινά.')
-data=load_snapshot(timeframe)
+archive=Path(__file__).parent/'releases/v4.1.0-scan.zip'
+review=archive.exists() and st.toggle('Προβολή αποθηκευμένης σάρωσης ελέγχου 4.1.0 · 25/12/2026 UTC',value=False)
+def archived(file):
+    with ZipFile(archive) as z:
+        return json.loads(z.read(file))
+if review:
+    st.warning('Αρχείο ελέγχου της 25/12/2026. Κάθε ροή έχει τη δική της ώρα. Απενεργοποίησε την προβολή αρχείου για τα τελευταία αποτελέσματα.')
+    data=archived('latest_h4.json' if timeframe=='H4' else 'latest.json')
+else:
+    data=load_snapshot(timeframe)
 if data is None:st.info('Αναμένεται η πρώτη επιτυχής επίσημη σάρωση. Δεν εμφανίζονται παλαιά σήματα.')
 else:
     if data['version']!=VERSION:
-        st.warning('Αποθηκευμένα αποτελέσματα V3. Αναμένεται η πρώτη σάρωση V4 για αυτό το χρονικό πλαίσιο.')
+        st.warning(f"Εμφανίζεται παλαιότερη σάρωση {data['version']}. Αναμένεται νέα σάρωση {RELEASE}.")
     elif data.get('settings')!=SETTINGS:
         st.warning('Οι τρέχουσες ρυθμίσεις διαφέρουν από εκείνες της σάρωσης.')
     age=(datetime.now(timezone.utc)-datetime.fromisoformat(data['updated_at'])).total_seconds()/3600
-    st.caption(f"Τελευταία σάρωση: {data['updated_at']} · {data['successful']}/{data['total']} διαθέσιμα · {len(data['errors'])} σφάλματα λήψης")
-    if age>(8 if timeframe=='H4' else 30):st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
+    st.caption(f"Τελευταία σάρωση: {data['updated_at']} · {data['successful']}/{data['total']} διαθέσιμα · {len(data['errors'])} εξαιρέσεις")
+    if not review and age>(8 if timeframe=='H4' else 30):st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
     cats=st.multiselect('Αγορές',MARKETS,default=MARKETS)
     side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
     symbols={r['Ticker']:r['Name'] for r in data['rows']}
+    if 'profiles' in data:
+        with st.expander('EMA 8/21 · απόσταση και διασταυρώσεις'):
+            st.caption('Απόσταση ως ποσοστό του EMA21. Το MATCH και το NEAR αλλάζουν μόνο την προβολή. Τα όρια είναι σε ποσοστιαίες μονάδες.')
+            st.caption('1D με ένα και τρία έτη ιστορικού, 1W με λήξη Παρασκευή.' if timeframe=='1D' else 'H4 UTC με τέσσερις πλήρεις ώρες. Η επίσημη σάρωση H4 ακολουθεί τις συνεδριάσεις.')
+            left,right=st.columns(2)
+            limit=left.number_input('Μέγιστη απόσταση (%)',0.,10.,0.10,0.01,format='%.2f')
+            warning=right.number_input('Όριο προειδοποίησης (%)',0.,10.,0.15,0.01,format='%.2f')
+            if warning<limit:st.warning('Το όριο NEAR είναι μικρότερο από το MATCH. Ισχύει μόνο το MATCH.')
+            choices=st.multiselect('Κατάσταση απόστασης',['MATCH','NEAR','OUT'],default=['MATCH','NEAR','OUT'])
+            profiles=[dict(r,Status=proximity(r['Distance'],limit,warning)) for r in visible(data['profiles'],cats,side,search,symbols)]
+            selected_profiles=[r for r in profiles if r['Status'] in choices]
+            st.caption(f"Εντός ορίου {sum(r['Status']=='MATCH' for r in profiles)} · Πλησιάζουν {sum(r['Status']=='NEAR' for r in profiles)} · Στην επιλογή {len(selected_profiles)}")
+            if selected_profiles:
+                table=pd.DataFrame(selected_profiles).sort_values('Distance')
+                st.dataframe(table,hide_index=True)
+                st.download_button('CSV αποστάσεων EMA',table.to_csv(index=False).encode('utf-8-sig'),f'EMA-{timeframe}.csv')
+            else:st.info('Δεν υπάρχουν διαθέσιμες μετρήσεις για τα φίλτρα.')
+        if timeframe=='1D':
+            st.subheader('Δομή, αποκλίσεις και Forex · 1D')
+            options41=list(BETA)+['FX '+name for name in FX]
+            chosen=st.multiselect('Κανόνες δομής και Forex',options41,default=options41)
+            events=[r for r in visible(data['legacy_hits'],cats,side,search,symbols) if r['Strategy'] in chosen]
+            if events:st.dataframe(pd.DataFrame(events),hide_index=True)
+            else:st.caption('Δεν υπάρχουν σήματα για τα επιλεγμένα φίλτρα.')
+        if data.get('legacy_errors'):
+            with st.expander('Σφάλματα πρόσθετων ελέγχων EMA, δομής και Forex'):
+                st.json(data['legacy_errors'])
     st.subheader('Ανεξάρτητες σαρώσεις · όλα τα πλαίσια')
     for feed,keys in FEEDS.items():
-        snap=load_feed(feed)
+        snap=archived(f'latest_{feed}.json') if review else load_feed(feed)
         title=' / '.join(keys)
         if not snap:
             st.caption(title+' · αναμονή πρώτης δημοσίευσης')
@@ -87,7 +128,7 @@ else:
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
-    if data['version']==VERSION:
+    if 'extensions' in data:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
         if data.get('extension_errors'):
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
@@ -152,7 +193,7 @@ else:
         s=r.get('Signal') or {}
         rows.append({**{k:v for k,v in r.items() if k not in ('Signal','Version','ScannedAt')},'Νέα κατεύθυνση':s.get('additional'),'Wave0':s.get('wave0'),'Wave1':s.get('wave1'),'Wave2':s.get('wave2'),'Stop':s.get('stop'),'TargetR':s.get('target_r'),'MaxBars':s.get('holding_bars'),'MACD rule':s.get('gate')})
     df=pd.DataFrame(rows)
-    st.metric('Σήματα στο σύνολο της σάρωσης',sum(r.get('Signal') is not None for r in data['rows']))
+    st.metric('Σήματα Elliott στο σύνολο της σάρωσης',sum(r.get('Signal') is not None for r in data['rows']))
     st.dataframe(df,hide_index=True,use_container_width=True)
     if len(df):st.download_button('Λήψη CSV',df.to_csv(index=False).encode('utf-8-sig'),f'elliott_macd_scan_{timeframe}.csv','text/csv')
     st.dataframe(pd.DataFrame(data['coverage']).T, use_container_width=True)

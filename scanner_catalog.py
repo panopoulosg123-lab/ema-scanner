@@ -34,6 +34,10 @@ def observation(item, key, event, stage, tf="1D"):
 
 
 def frames(key):
+    if key == "ema_original":
+        return "1D / 1W"
+    if key == "ema_legacy_h4":
+        return "H4 UTC"
     if key in CHAMPIONS or key == "combinations":
         return "1D / H4"
     if key in ("mtf", "mtf_beta"):

@@ -4,6 +4,7 @@ import json
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 import numpy as np
+import historical_rules
 import pandas as pd
 import wave3_champion_paper as base
 import champion_macd_addon as addon
@@ -91,7 +92,7 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
-    setup_hits=[];extra=[];extra_errors=[]
+    profiles=[];legacy_hits=[];legacy_errors=[];setup_hits=[];extra=[];extra_errors=[]
     squeezes=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
@@ -99,6 +100,9 @@ def scan_shard(index, count):
         t,market=item['ticker'],item['market']
         try:
             f=base.legacy.download(t,end)
+            try:
+                pro,hits=historical_rules.scan_daily(f,t,market,end);profiles.extend(pro);legacy_hits.extend(hits)
+            except Exception as exc:legacy_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
                 if not f.empty and (pd.Timestamp(end)-f.index[-1]).days<=4:
                     extra.extend(extensions(f,t,market,end))
@@ -150,7 +154,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'profiles':profiles,'legacy_hits':legacy_hits,'legacy_errors':legacy_errors,'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -173,6 +177,7 @@ def merge(count):
     result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
+    for key in ('profiles','legacy_hits','legacy_errors'):result[key]=[r for p in parts for r in p[key]]
     result['setup_breakouts']=[r for p in parts for r in p.get('setup_breakouts',[])]
     result['extensions']=[r for p in parts for r in p['extensions']]
     result['extension_errors']=[r for p in parts for r in p['extension_errors']]

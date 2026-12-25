@@ -1,4 +1,8 @@
 {
+  "ema_original": true,
+  "ema_legacy_h4": true,
+  "structure_beta": true,
+  "forex_tests": true,
   "champion_Commodities_LONG": true,
   "champion_Commodities_SHORT": true,
   "champion_Crypto_LONG": true,

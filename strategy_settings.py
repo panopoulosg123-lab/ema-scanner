@@ -31,6 +31,10 @@ EXTRAS = (
     | {"hook_" + key for key in HOOKS}
 )
 CORE = {
+    "ema_original",
+    "ema_legacy_h4",
+    "structure_beta",
+    "forex_tests",
     "hook_1D",
     "hook_1W",
     "hook_H4",

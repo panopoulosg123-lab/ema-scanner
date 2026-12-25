@@ -1,4 +1,4 @@
-name: Official v4 Elliott EMA MACD scanner
+name: Official v4.1 Elliott EMA MACD scanner
 on:
   schedule:
     - cron: '7 5 * * *'
@@ -26,6 +26,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_hook_delivery.py
       - run: python -m unittest discover -s tests -p test_multisignal.py
       - run: python -m unittest discover -s tests -p test_scanner_v4.py
+      - run: python -m unittest discover -s tests -p test_historical_rules.py
   scan:
     needs: check
     if: github.event_name != 'push'
