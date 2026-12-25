@@ -203,7 +203,9 @@ class DailyClassic(unittest.TestCase):
             self.assertFalse(data['combinations'])
             sent, msgs = {}, []
             def run(callback, now=NOW):
-                notify_extra(data,'1D',sent,now,telegram_alerts.MARKETS,callback,lambda:None)
+                notify_extra(data,'1D',sent,now,telegram_alerts.MARKETS,callback,lambda:None,standalone_classic=True)
+            notify_extra(data,'1D',sent,NOW,telegram_alerts.MARKETS,msgs.append,lambda:None)
+            self.assertEqual((msgs,sent),([],{}))
             run(msgs.append, NOW+timedelta(days=1))
             self.assertFalse(msgs)
             with self.assertRaises(RuntimeError):
@@ -223,6 +225,9 @@ class DailyClassic(unittest.TestCase):
         tr.update(data,{},[])
         sent, msgs = {}, []
         notify_extra(data,'1D',sent,NOW,telegram_alerts.MARKETS,msgs.append,lambda:None)
+        self.assertEqual(len(sent),1)
+        self.assertTrue(next(iter(sent)).startswith('v3-multi|'))
+        notify_extra(data,'1D',sent,NOW,telegram_alerts.MARKETS,msgs.append,lambda:None,standalone_classic=True)
         self.assertEqual(len(sent),2)
         self.assertEqual(sum(k.startswith('v3-classic|') for k in sent),1)
         self.assertIn('classic + hook', data['combinations'][0]['Strategies'])

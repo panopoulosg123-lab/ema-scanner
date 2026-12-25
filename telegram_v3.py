@@ -6,7 +6,7 @@ from scanner_version import RELEASE,VERSION
 from telegram_hooks import current_bar
 from v3_signals import LABELS
 
-def notify_extra(data,route,sent,now,markets,deliver,save):
+def notify_extra(data,route,sent,now,markets,deliver,save,*,standalone_classic=False):
     if data['version']!=VERSION or data['timeframe']!=route:raise ValueError('incompatible snapshot')
     rows=defaultdict(list);combos={}
     def identity(r):
@@ -54,7 +54,7 @@ def notify_extra(data,route,sent,now,markets,deliver,save):
         for r in rows[k]:
             kind=r['Strategy']
             # Suppress standalone classic divergence alerts; retain combinations.
-            if kind=='classic':continue
+            if kind=='classic' and not standalone_classic:continue
             key='v3-'+kind+'|'+ident
             if key in sent or key in keys:continue
             label=LABELS[kind]
