@@ -59,7 +59,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: h4-plan
       - run: python -u official_h4.py scan --shard ${{ matrix.shard }}
@@ -82,10 +82,10 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba 'exchange-calendars>=4.10,<5'
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: h4-plan
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: h4-shard-*
           merge-multiple: true
