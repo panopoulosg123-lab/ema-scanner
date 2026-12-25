@@ -101,7 +101,7 @@ jobs:
           if records: pd.DataFrame(records).to_csv(f'trades{part}.csv',index=False)
           print('STATUS',Counter(r['status'] for r in out),len(records))
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mtf-${{ matrix.part }}
           path: |
@@ -143,7 +143,7 @@ jobs:
               print('RET',market,side,n,len(z),(z>0).sum(),z.mean(),z.median(),z.min(),z.max())
           c.to_csv('result/coverage.csv',index=False)
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: MACD-five-timeframes
           path: result/

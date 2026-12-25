@@ -28,7 +28,7 @@ jobs:
           github-token: ${{ github.token }}
           path: frozen
       - run: python -u optimize_backtest.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: opt-shard-${{ matrix.shard }}
           path: opt_results/
@@ -54,7 +54,7 @@ jobs:
           pattern: opt-shard-*
           path: opt_parts
       - run: OPENBLAS_NUM_THREADS=2 OMP_NUM_THREADS=2 python -u optimize_backtest.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: ema-optimization-study
           path: opt_results/

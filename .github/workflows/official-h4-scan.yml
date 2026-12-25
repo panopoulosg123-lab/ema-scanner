@@ -37,7 +37,7 @@ jobs:
         run: |
           if [ "$EVENT" = schedule ]; then python official_h4.py plan
           else python official_h4.py plan --force; fi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: github.event_name != 'push'
         with:
           name: h4-plan
@@ -63,7 +63,7 @@ jobs:
         with:
           name: h4-plan
       - run: python -u official_h4.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: h4-shard-${{ matrix.shard }}
           path: h4_shards/shard-*.json
@@ -91,7 +91,7 @@ jobs:
           merge-multiple: true
           path: h4_shards
       - run: python official_h4.py merge
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: official-h4-snapshot
           path: data/latest_h4.json
