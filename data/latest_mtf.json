@@ -1,1 +1,1 @@
-{"updated_at": "2026-12-25T13:52:01.192639+00:00", "checked": 17, "total": 1669, "rows": []}
+{"updated_at": "2026-12-25T16:52:08.845689+00:00", "checked": 15, "total": 1669, "rows": [{"Strategy": "mtf_beta", "Ticker": "LTC-USD", "Market": "Crypto", "Timeframe": "H2", "Direction": "SHORT", "Date": "2026-12-25T16:00:00+00:00", "Stage": "Beta", "Price": 41.952999114990234}]}
