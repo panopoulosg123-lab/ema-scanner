@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import yfinance as yf
-import official_h4 as h4
 from wave3_research import averages
 
 END=pd.Timestamp('2026-12-10')
@@ -122,6 +121,7 @@ def simulate(f,tf,market,ticker,masks,atr):
     return rows
 
 def scan_part(index):
+    import official_h4 as h4
     u=json.loads(UNIVERSE.read_text());assert len(u)==1669 and len(set(x['ticker'] for x in u))==1669
     items=u[index::N];session={m:h4.schedule(m,ENDUTC) for m in set(x['market'] for x in items) if m in h4.EQUITY}
     rows=[];cov=[]

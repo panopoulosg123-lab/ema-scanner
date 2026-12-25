@@ -6,6 +6,7 @@ from telegram_alerts import send, MARKETS
 from scanner_version import RELEASE, VERSION, ELLIOTT_ID
 from daily_squeeze import notify_squeeze
 from telegram_hooks import notify
+from extra_signals import notify_extensions
 from telegram_v3 import notify_extra
 STATE=Path('data/telegram_h4_sent.json')
 SNAP=Path('data/latest_h4.json')
@@ -59,6 +60,7 @@ def main():
         group.append(entry);length+=n
     flush(group);save();print('H4_TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
 
+    notify_extensions(data,sent,now,lambda msg:send(msg,token,chat),save)
     notify(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_extra(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)

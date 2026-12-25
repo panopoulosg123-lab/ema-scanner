@@ -5,16 +5,18 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
-from scanner_version import RELEASE, VERSION, ELLIOTT_ID
+from scanner_version import RELEASE, VERSION, ELLIOTT_ID, LEGACY_VERSION
 from daily_squeeze import notify_squeeze
 from ema_synod import notify_synods
 from telegram_hooks import notify
+from strategy_settings import enabled
+from extra_signals import notify_extensions
 from telegram_v3 import notify_extra
 from daily_structure_alerts import notify_daily_structure
 STATE=Path('data/telegram_sent.json')
 SNAPSHOT=Path('data/latest.json')
 MARKETS={'US Stocks':'ΗΠΑ μετοχές','Greek Stocks':'Ελλάδα μετοχές','US ETFs':'ETFs','Commodities':'Εμπορεύματα','Crypto':'Κρυπτονομίσματα','Forex':'Συνάλλαγμα'}
-ACTIVATED='official-activation|'+VERSION
+ACTIVATED='official-activation|'+LEGACY_VERSION
 
 def candidates(data, sent, now):
     if data.get('version')!=VERSION or data.get('timeframe')!='1D': raise ValueError('wrong snapshot version; refusing legacy alerts')
@@ -94,11 +96,12 @@ def main():
         group.append(entry);length+=n
     flush(group);save()
     print('TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
+    notify_extensions(data,sent,now,lambda msg:send(msg,token,chat),save)
     notify(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
-    notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
+    notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save,standalone_classic=enabled('classic_telegram'))
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
-    notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
+    if enabled("structure"):notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)

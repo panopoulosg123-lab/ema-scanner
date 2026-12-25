@@ -6,7 +6,8 @@ import requests
 import streamlit as st
 from security_engine import SecurityEngine
 
-from scanner_version import VERSION, RELEASE
+from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
+from strategy_settings import SETTINGS
 from v3_signals import LABELS
 SNAPSHOT_URL='https://raw.githubusercontent.com/panopoulosg123-lab/ema-scanner/main/data/latest.json'
 WORKFLOW_URL='https://github.com/panopoulosg123-lab/ema-scanner/actions/workflows/hourly-scan.yml'
@@ -18,18 +19,22 @@ def load_snapshot(timeframe='1D'):
     file='latest_h4.json' if timeframe=='H4' else 'latest.json'
     try:
         r=requests.get(SNAPSHOT_URL.replace('latest.json',file),timeout=12,headers={'Cache-Control':'no-cache'});r.raise_for_status();d=r.json()
-        if d.get('version')==VERSION and d.get('timeframe')==timeframe:return d
+        if d.get('version') in READABLE_VERSIONS and d.get('timeframe')==timeframe:return d
     except Exception:pass
     p=Path(__file__).parent/'data'/file
     if p.exists():
         d=json.loads(p.read_text())
-        if d.get('version')==VERSION and d.get('timeframe')==timeframe:return d
+        if d.get('version') in READABLE_VERSIONS and d.get('timeframe')==timeframe:return d
     return None
 st.set_page_config(page_title='Elliott EMA MACD Scanner',layout='wide')
 st.title(f'Elliott / EMA / MACD Scanner · v{RELEASE}')
 timeframe=st.radio('Χρονικό πλαίσιο',['1D','H4'],horizontal=True)
 st.caption('Ολοκληρωμένα κεριά · EMA 8/21/50/200 · MACD 12/26/9 · έξι αγορές · Yahoo Finance')
 if timeframe=='H4':st.caption('Ξεχωριστή τετράωρη σάρωση· τα μικρότερα κεριά στο κλείσιμο της συνεδρίασης συμπεριλαμβάνονται.')
+with st.sidebar.expander('Ρυθμίσεις στρατηγικών'):
+    st.caption('Οι αλλαγές στο strategies.json του main ισχύουν από την επόμενη σάρωση. off = ανενεργό · dashboard = μόνο προβολή · telegram = προβολή και αποστολή.')
+    st.link_button('Επεξεργασία στο GitHub','https://github.com/panopoulosg123-lab/ema-scanner/edit/main/strategies.json')
+    st.json(SETTINGS)
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
 if st.button('Ανανέωση αποθηκευμένων αποτελεσμάτων'):
@@ -38,6 +43,10 @@ if st.button('Ανανέωση αποθηκευμένων αποτελεσμάτ
 data=load_snapshot(timeframe)
 if data is None:st.info('Αναμένεται η πρώτη επιτυχής επίσημη σάρωση. Δεν εμφανίζονται παλαιά σήματα.')
 else:
+    if data['version']!=VERSION:
+        st.warning('Αποθηκευμένα αποτελέσματα V3. Αναμένεται η πρώτη σάρωση V4 για αυτό το χρονικό πλαίσιο.')
+    elif data.get('settings')!=SETTINGS:
+        st.warning('Οι τρέχουσες ρυθμίσεις διαφέρουν από εκείνες της σάρωσης.')
     age=(datetime.now(timezone.utc)-datetime.fromisoformat(data['updated_at'])).total_seconds()/3600
     st.caption(f"Τελευταία σάρωση: {data['updated_at']} · {data['successful']}/{data['total']} διαθέσιμα · {len(data['errors'])} σφάλματα λήψης")
     if age>(8 if timeframe=='H4' else 30):st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
@@ -45,6 +54,19 @@ else:
     side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
+    if data['version']==VERSION:
+        st.subheader('Πρόσθετες στρατηγικές · έρευνα')
+        if data.get('extension_errors'):
+            with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
+                st.json(data['extension_errors'])
+        rows=[r for r in data.get('extensions',[]) if r['Market'] in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]
+        options=sorted({r['Strategy'] for r in rows})
+        if options:
+            selected=st.multiselect('Προβολή στρατηγικών',options,default=options)
+            table=pd.DataFrame([r for r in rows if r['Strategy'] in selected])
+            st.dataframe(table)
+            st.download_button('CSV πρόσθετων στρατηγικών',table.to_csv(index=False),f'extras-{timeframe}.csv')
+        else:st.caption('Δεν υπάρχουν πρόσθετα σήματα για τα επιλεγμένα φίλτρα.')
     st.subheader('Ευκαιριακές είσοδοι MACD Hook')
     st.caption('Ανεξάρτητη παρακολούθηση χωρίς διασταύρωση ή φίλτρα Elliott και τάσης. Το 1D περιλαμβάνει και το τελευταίο κλεισμένο εβδομαδιαίο κερί. Οι ώρες H4 είναι UTC.')
     st.caption('Ξεχωριστές ειδοποιήσεις Telegram για κάθε νέο Hook. Η μέση καθαρή απόδοση του αυτόνομου Hook στο ιστορικό τεστ ήταν αρνητική και στα τρία χρονικά πλαίσια.')

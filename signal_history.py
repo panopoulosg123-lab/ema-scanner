@@ -4,6 +4,7 @@ Fixed-horizon and market/strategy-specific exits are scored separately.
 import json
 from pathlib import Path
 import math
+from strategy_settings import enabled
 import pandas as pd
 from wave3_research import averages
 
@@ -111,7 +112,7 @@ def update(snapshot,old,parts):
             row['kinds']=sorted(set(row['kinds']+saved['kinds']))
             book[key]={**row,**saved,'kinds':row['kinds']}
         else:book[key]=row
-        if len(group)>=2:combos.append(dict(Ticker=t,Timeframe=tf,Direction=side,Date=dt,Strategies=' + '.join(sorted(group))))
+        if enabled('combinations') and len(group)>=2:combos.append(dict(Ticker=t,Timeframe=tf,Direction=side,Date=dt,Strategies=' + '.join(sorted(group))))
     snapshot['combinations']=combos
     snapshot['observations']=history
     metrics={}

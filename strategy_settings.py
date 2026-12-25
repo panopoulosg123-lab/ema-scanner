@@ -1,0 +1,76 @@
+"""One reviewed configuration for every scanner process. No mutable dashboard state."""
+
+import json
+from pathlib import Path
+
+MARKETS = ("US Stocks", "Greek Stocks", "US ETFs", "Commodities", "Crypto", "Forex")
+EMA = {
+    "warning": "warning",
+    "confirmed": "confirmed",
+    "WAVE 3 EXPANSION": "expansion",
+    "WAVE 3 BREAKOUT": "breakout",
+}
+HOOKS = (
+    "approach_slow",
+    "approach_any",
+    "approach_no_slow",
+    "brief_cross_slow",
+    "brief_cross_any",
+    "brief_cross_no_slow",
+    "ordinary_cross",
+)
+WAVES = {
+    f"wave_{span}_{name}"
+    for span in (2, 3, 5, 8)
+    for name in ("confirmed", "ema", "break3", "wave1")
+}
+EXTRAS = (
+    {"roblox", "roblox_rsi", "breakout_hook_ma"}
+    | WAVES
+    | {"ema_" + key for key in EMA.values()}
+    | {"hook_" + key for key in HOOKS}
+)
+CORE = {
+    "hook_1D",
+    "hook_1W",
+    "hook_H4",
+    "classic",
+    "classic_telegram",
+    "swing",
+    "hidden",
+    "fractal",
+    "ema3",
+    "synod",
+    "squeeze_1D",
+    "squeeze_H4",
+    "structure",
+    "divergence",
+    "mtf",
+    "mtf_beta",
+    "combinations",
+}
+CHAMPIONS = {f"champion_{m}_{s}" for m in MARKETS for s in ("LONG", "SHORT")}
+
+
+def validate(config):
+    expected = CORE | CHAMPIONS | EXTRAS
+    if set(config) != expected:
+        raise ValueError(f"Strategy keys differ: {sorted(expected ^ set(config))}")
+    for key, value in config.items():
+        if key in EXTRAS:
+            if value not in ("off", "dashboard", "telegram"):
+                raise ValueError(key)
+        elif type(value) is not bool:
+            raise ValueError(key)
+    return config
+
+
+SETTINGS = validate(json.loads(Path(__file__).with_name("strategies.json").read_text()))
+
+
+def enabled(key):
+    return SETTINGS[key] not in (False, "off")
+
+
+def champion(market, side):
+    return enabled(f"champion_{market}_{side}")

@@ -1,4 +1,4 @@
-name: Official v3 Elliott EMA MACD scanner
+name: Official v4 Elliott EMA MACD scanner
 on:
   schedule:
     - cron: '7 5 * * *'
@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ema-hourly
+  group: ${{ github.event_name == 'push' && github.workflow || 'ema-hourly' }}
   cancel-in-progress: false
 jobs:
   check:
@@ -25,8 +25,10 @@ jobs:
       - run: python telegram_alerts.py --selftest
       - run: python -m unittest discover -s tests -p test_hook_delivery.py
       - run: python -m unittest discover -s tests -p test_multisignal.py
+      - run: python -m unittest discover -s tests -p test_scanner_v4.py
   scan:
     needs: check
+    if: github.event_name != 'push'
     strategy:
       fail-fast: false
       max-parallel: 18

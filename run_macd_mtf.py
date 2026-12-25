@@ -3,6 +3,7 @@ import json, os
 from pathlib import Path
 import pandas as pd
 import yfinance as yf
+from strategy_settings import enabled
 from macd_mtf import scan
 from telegram_alerts import send
 
@@ -48,6 +49,7 @@ def frames(symbol, now):
     return monthly,weekly,daily,h2,intra[intra.index<=now]
 
 def main():
+    if not (enabled("mtf") or enabled("mtf_beta")):return
     now=pd.Timestamp.now(tz="UTC")
     token=os.environ["TELEGRAM_BOT_TOKEN"]
     chat=os.environ["TELEGRAM_CHAT_ID"]
@@ -55,11 +57,11 @@ def main():
     def save():
         STATE.parent.mkdir(exist_ok=True)
         STATE.write_text(json.dumps(sent,indent=2))
-    if "activation" not in sent:
+    if enabled("mtf") and "activation" not in sent:
         send("MACD Multi-Timeframe + Price Action: ενεργοποίηση ανεξάρτητης σάρωσης LONG / SHORT.",token,chat)
         sent["activation"]=now.isoformat()
         save()
-    if "activation_beta" not in sent:
+    if enabled("mtf_beta") and "activation_beta" not in sent:
         send("MACD MTF BETA • PAPER TEST • LONG / SHORT • 30m Price Action χωρίς υποχρεωτικό MACD crossover.",token,chat)
         sent["activation_beta"]=now.isoformat()
         save()
@@ -71,8 +73,8 @@ def main():
             f=frames(symbol,now)
             if now-f[3].index[-1]>pd.Timedelta(hours=2):
                 continue
-            signal=scan(*f)
-            beta=scan(*f, require_lower_cross=False)
+            signal=scan(*f) if enabled("mtf") else None
+            beta=scan(*f, require_lower_cross=False) if enabled("mtf_beta") else None
             ok+=1
         except Exception as exc:
             print(symbol,type(exc).__name__,str(exc)[:200],flush=True)

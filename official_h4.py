@@ -12,6 +12,8 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from strategy_settings import enabled, champion, SETTINGS
+from extra_signals import h4_extensions
 from daily_squeeze import scan_squeeze_h4
 from opportunity_hook import opportunities
 import signal_history as tracking
@@ -130,6 +132,7 @@ def download(t,market,now,sessions=None,include_raw=False):
 def compute(f,t,market,refs):
     records=[]; signal=None
     for policy in daily.policies(market):
+        if not champion(market,policy["rule"]["side"]):continue
         trades,latest=compute_one(f,t,market,refs,policy)
         records.extend(trades)
         if latest:
@@ -189,6 +192,7 @@ def scan(index):
                 a=download(t,m,now,sessions.get(m))
                 if len(a)>=250:refs['greek']=a.Close;break
             except Exception:pass
+    extra=[];extra_errors=[]
     squeezes=[]
     hooks=[];rows=[];errors=[];metrics={}
     indications=[];context_errors=[];settled={};book=tracking.read(SNAP)
@@ -199,7 +203,12 @@ def scan(index):
             ss=sessions.get(m)
             f,raw=download(t,m,now,ss,include_raw=True)
             try:
-                entry = scan_squeeze_h4(f,t,m,now)
+                if len(f) and pd.Timedelta(0)<=now-ts(f.index[-1])<=pd.Timedelta(hours=6):
+                    extra.extend(h4_extensions(f,t,m))
+            except Exception as exc:
+                extra_errors.append(dict(ticker=t,reason=type(exc).__name__))
+            try:
+                entry = scan_squeeze_h4(f,t,m,now) if enabled('squeeze_H4') else None
                 if entry:
                     squeezes.append(entry)
             except Exception as exc:
@@ -216,7 +225,7 @@ def scan(index):
                         contexts+=1
                         return ctx
                     more,err=multi.detect(f,t,m,context)
-                    indications.extend(more);checked+=1
+                    indications.extend(r for r in more if enabled(r["Strategy"]));checked+=1
                     if err:context_errors.append(dict(ticker=t,reason=err))
                 except Exception as exc:
                     context_errors.append(dict(ticker=t,reason=type(exc).__name__))
@@ -242,18 +251,19 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(extensions=extra,extension_errors=extra_errors,version=VERSION,squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
     obj=json.loads(PLAN.read_text());u=json.loads(UNIVERSE.read_text());parts=[json.loads(p.read_text()) for p in Path('h4_shards').glob('shard-*.json')]
+    if len(parts)!=obj['count'] or any(p.get('version')!=VERSION for p in parts):raise ValueError('incompatible H4 shards')
     if {x['index'] for x in parts}!=set(range(obj['count'])):raise ValueError('missing shards')
     rows=[r for p in parts for r in p['rows']];errors=[r for p in parts for r in p['errors']]
     expected={x['ticker']:x['market'] for x in obj['items']}
     found=[(r['Ticker'],r['Market']) for r in rows]+[(r['ticker'],r['market']) for r in errors]
     if len(found)!=len(expected) or dict(found)!=expected:raise ValueError('H4 coverage mismatch')
     old=json.loads(SNAP.read_text()) if SNAP.exists() else {}
-    if old.get('version')!=VERSION:old={}
+    if old.get('version')!=VERSION:old={'observations':old.get('observations',{})}
     cached={r['Ticker']:r for r in old.get('rows',[]) if r['Ticker'] not in expected}
     # No stale signal from a retained snapshot is sent as fresh.
     for r in cached.values():r['Signal']=None;r['Direction']='NEUTRAL'
@@ -273,9 +283,12 @@ def merge():
     if not rows or len(rows)<.5*len(expected):raise ValueError('H4 coverage below 50%; previous snapshot preserved')
     recent=[q for q in old.get('opportunities',[]) if q['Ticker'] not in expected and ts(obj['now'])-ts(q['Date'])<=pd.Timedelta(hours=6)]
     recent.extend(q for p in parts for q in p['opportunities'])
-    report=dict(opportunities=recent,version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
+    report=dict(opportunities=recent if enabled("hook_H4") else [],version=VERSION,timeframe='H4',updated_at=obj['now'],total=len(u),successful=len(cached),batch_total=len(expected),
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
         errors=errors,historical_metrics=metrics,history_days=720)
+    report['settings']=SETTINGS
+    report['extensions']=[r for p in parts for r in p['extensions']]
+    report['extension_errors']=[r for p in parts for r in p['extension_errors']]
     report['squeeze_on']=[q for p in parts for q in p['squeeze_on']]
     print('SQUEEZE_ON_H4',len(report['squeeze_on']),flush=True)
     report['indications']=[q for p in parts for q in p['indications']]

@@ -9,6 +9,8 @@ import wave3_champion_paper as base
 import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
+from strategy_settings import enabled, champion, SETTINGS
+from extra_signals import extensions
 from daily_squeeze import scan_squeeze
 from ema_synod import scan_daily
 from opportunity_hook import opportunities
@@ -35,6 +37,7 @@ def policies(market):
 
 def latest_signal(f, ticker, market, refs):
     for policy in policies(market):
+        if not champion(market,policy["rule"]["side"]):continue
         result=latest_one(f,ticker,market,refs,policy)
         if result is not None:
             return result
@@ -87,6 +90,7 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
+    extra=[];extra_errors=[]
     squeezes=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
@@ -95,14 +99,19 @@ def scan_shard(index, count):
         try:
             f=base.legacy.download(t,end)
             try:
-                if not f.empty:
+                if not f.empty and (pd.Timestamp(end)-f.index[-1]).days<=4:
+                    extra.extend(extensions(f,t,market,end))
+            except Exception as exc:
+                extra_errors.append(dict(ticker=t,reason=type(exc).__name__))
+            try:
+                if enabled('squeeze_1D') and not f.empty:
                     squeeze = scan_squeeze(f,t,market,end)
                     if squeeze:
                         squeezes.append(squeeze)
             except Exception as exc:
                 print('SQUEEZE_DATA_ERROR',t,type(exc).__name__,flush=True)
             try:
-                synods.extend(scan_daily(f,t,market,end))
+                if enabled("synod"):synods.extend(scan_daily(f,t,market,end))
             except Exception as exc:
                 print('SYNOD_DATA_ERROR',t,type(exc).__name__,flush=True)
             try:settled[t]=tracking.resolve(book,t,f,'1D',end)
@@ -113,7 +122,7 @@ def scan_shard(index, count):
                 print('HOOK_DATA_ERROR',t,type(exc).__name__,flush=True)
             # Run independently, even when Elliott history or references are unavailable.
             try:
-                if not f.empty:
+                if enabled("classic") and not f.empty:
                     classic = daily_classic(f,t,market,end)
                     if classic is not None:
                         indications.append(classic)
@@ -139,7 +148,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -162,6 +171,10 @@ def merge(count):
     result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
+    result['extensions']=[r for p in parts for r in p['extensions']]
+    result['extension_errors']=[r for p in parts for r in p['extension_errors']]
+    result['settings']=SETTINGS
+    result['opportunities']=[r for r in result['opportunities'] if enabled('hook_'+r['Timeframe'])]
     result['squeeze_on'] = [r for p in parts for r in p['squeeze_on']]
     print('SQUEEZE_ON',len(result['squeeze_on']),flush=True)
     result['ema_synods'] = [r for p in parts for r in p['ema_synods']]

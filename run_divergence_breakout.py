@@ -2,11 +2,13 @@ import json, os
 from pathlib import Path
 import pandas as pd
 import yfinance as yf
+from strategy_settings import enabled
 from divergence_breakout import signals
 from telegram_alerts import send
 STATE=Path("data/divergence_breakout_sent.json")
 
 def main():
+    if not enabled("divergence"):return
     now=pd.Timestamp.now(tz="UTC")
     sent=json.loads(STATE.read_text()) if STATE.exists() else {}
     token=os.environ["TELEGRAM_BOT_TOKEN"]

@@ -1,4 +1,4 @@
-name: Official v3 Elliott EMA MACD H4
+name: Official v4 Elliott EMA MACD H4
 on:
   schedule:
     - cron: '45 0,4,8,12,16,20 * * *'
@@ -11,7 +11,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ema-hourly
+  group: ${{ github.event_name == 'push' && github.workflow || 'ema-hourly' }}
   cancel-in-progress: false
 jobs:
   prepare:
@@ -29,13 +29,16 @@ jobs:
       - run: python official_h4.py selftest && python telegram_h4.py --selftest
       - run: python -m unittest discover -s tests -p test_hook_delivery.py
       - run: python -m unittest discover -s tests -p test_multisignal.py
+      - run: python -m unittest discover -s tests -p test_scanner_v4.py
       - id: plan
+        if: github.event_name != 'push'
         env:
           EVENT: ${{ github.event_name }}
         run: |
           if [ "$EVENT" = schedule ]; then python official_h4.py plan
           else python official_h4.py plan --force; fi
       - uses: actions/upload-artifact@v4
+        if: github.event_name != 'push'
         with:
           name: h4-plan
           path: h4_plan.json
