@@ -13,6 +13,7 @@ import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
 from strategy_settings import enabled, champion, SETTINGS
+from setup_breakouts import breakouts
 from extra_signals import h4_extensions
 from daily_squeeze import scan_squeeze_h4
 from opportunity_hook import opportunities
@@ -192,7 +193,7 @@ def scan(index):
                 a=download(t,m,now,sessions.get(m))
                 if len(a)>=250:refs['greek']=a.Close;break
             except Exception:pass
-    extra=[];extra_errors=[]
+    setup_hits=[];extra=[];extra_errors=[]
     squeezes=[]
     hooks=[];rows=[];errors=[];metrics={}
     indications=[];context_errors=[];settled={};book=tracking.read(SNAP)
@@ -205,6 +206,7 @@ def scan(index):
             try:
                 if len(f) and pd.Timedelta(0)<=now-ts(f.index[-1])<=pd.Timedelta(hours=6):
                     extra.extend(h4_extensions(f,t,m))
+                    setup_hits.extend(breakouts(f,t,m,'H4'))
             except Exception as exc:
                 extra_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
@@ -251,7 +253,7 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(extensions=extra,extension_errors=extra_errors,version=VERSION,squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(setup_breakouts=setup_hits,extensions=extra,extension_errors=extra_errors,version=VERSION,squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
@@ -287,6 +289,7 @@ def merge():
         batch_successful=len(rows),coverage=coverage,market_watermarks=marks,rows=sorted(cached.values(),key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),
         errors=errors,historical_metrics=metrics,history_days=720)
     report['settings']=SETTINGS
+    report['setup_breakouts']=[r for p in parts for r in p.get('setup_breakouts',[])]
     report['extensions']=[r for p in parts for r in p['extensions']]
     report['extension_errors']=[r for p in parts for r in p['extension_errors']]
     report['squeeze_on']=[q for p in parts for q in p['squeeze_on']]

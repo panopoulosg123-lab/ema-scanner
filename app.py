@@ -7,7 +7,8 @@ import streamlit as st
 from security_engine import SecurityEngine
 
 from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
-from strategy_settings import SETTINGS
+from strategy_settings import SETTINGS, EXTRAS
+from scanner_catalog import FEEDS,catalog,visible,setups,frames
 from v3_signals import LABELS
 SNAPSHOT_URL='https://raw.githubusercontent.com/panopoulosg123-lab/ema-scanner/main/data/latest.json'
 WORKFLOW_URL='https://github.com/panopoulosg123-lab/ema-scanner/actions/workflows/hourly-scan.yml'
@@ -26,6 +27,18 @@ def load_snapshot(timeframe='1D'):
         d=json.loads(p.read_text())
         if d.get('version') in READABLE_VERSIONS and d.get('timeframe')==timeframe:return d
     return None
+@st.cache_data(ttl=120,show_spinner=False)
+def load_feed(feed):
+    file=f'latest_{feed}.json'
+    try:
+        r=requests.get(SNAPSHOT_URL.replace('latest.json',file),timeout=5)
+        r.raise_for_status()
+        d=r.json()
+        if 'checked' in d:return d
+    except (requests.RequestException, OSError, ValueError):pass
+    p=Path(__file__).parent/'data'/file
+    return json.loads(p.read_text()) if p.exists() else None
+
 st.set_page_config(page_title='Elliott EMA MACD Scanner',layout='wide')
 st.title(f'Elliott / EMA / MACD Scanner · v{RELEASE}')
 timeframe=st.radio('Χρονικό πλαίσιο',['1D','H4'],horizontal=True)
@@ -35,10 +48,13 @@ with st.sidebar.expander('Ρυθμίσεις στρατηγικών'):
     st.caption('Οι αλλαγές στο strategies.json του main ισχύουν από την επόμενη σάρωση. off = ανενεργό · dashboard = μόνο προβολή · telegram = προβολή και αποστολή.')
     st.link_button('Επεξεργασία στο GitHub','https://github.com/panopoulosg123-lab/ema-scanner/edit/main/strategies.json')
     st.json(SETTINGS)
+with st.expander('Πλήρης κατάλογος στρατηγικών και κανόνων'):
+    st.caption('Η λίστα δείχνει τις ρυθμίσεις του σαρωτή, ακόμη και χωρίς σήματα. Η ιστορική απόδοση δεν περιορίζει την εμφάνιση. Οι διασπάσεις Squeeze και EMA Synod ακολουθούν τον αντίστοιχο διακόπτη.')
+    st.dataframe(pd.DataFrame(catalog()),hide_index=True)
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
 if st.button('Ανανέωση αποθηκευμένων αποτελεσμάτων'):
-    if guard.acquire('refresh',120):load_snapshot.clear()
+    if guard.acquire('refresh',120):load_snapshot.clear();load_feed.clear()
     else:st.warning('Η ανανέωση περιορίζεται προσωρινά.')
 data=load_snapshot(timeframe)
 if data is None:st.info('Αναμένεται η πρώτη επιτυχής επίσημη σάρωση. Δεν εμφανίζονται παλαιά σήματα.')
@@ -54,17 +70,35 @@ else:
     side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
+    symbols={r['Ticker']:r['Name'] for r in data['rows']}
+    st.subheader('Ανεξάρτητες σαρώσεις · όλα τα πλαίσια')
+    for feed,keys in FEEDS.items():
+        snap=load_feed(feed)
+        title=' / '.join(keys)
+        if not snap:
+            st.caption(title+' · αναμονή πρώτης δημοσίευσης')
+            continue
+        hits=visible(snap['rows'],cats,side,search,symbols)
+        st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
+        if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
+    st.subheader('Squeeze και σύνοδοι EMA' if timeframe=='1D' else 'Squeeze H4')
+    st.caption('Τα αρχικά μοτίβα φαίνονται στο ALL. Η πρώτη διάσπαση με κλείσιμο εντός πέντε κεριών δίνει κατεύθυνση.')
+    hits=visible(setups(data),cats,side,search,symbols)
+    if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
+    elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
+    else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
     if data['version']==VERSION:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
         if data.get('extension_errors'):
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
                 st.json(data['extension_errors'])
-        rows=[r for r in data.get('extensions',[]) if r['Market'] in cats and side in ('ALL',r['Direction']) and search.lower() in r['Ticker'].lower()]
-        options=sorted({r['Strategy'] for r in rows})
+        rows=visible(data.get('extensions',[]),cats,side,search,symbols)
+        options=sorted({k for k in EXTRAS if timeframe in frames(k)} | {r['Strategy'] for r in rows})
         if options:
             selected=st.multiselect('Προβολή στρατηγικών',options,default=options)
             table=pd.DataFrame([r for r in rows if r['Strategy'] in selected])
-            st.dataframe(table)
+            if table.empty:st.caption('Κανένα σήμα για την επιλογή.')
+            else:st.dataframe(table)
             st.download_button('CSV πρόσθετων στρατηγικών',table.to_csv(index=False),f'extras-{timeframe}.csv')
         else:st.caption('Δεν υπάρχουν πρόσθετα σήματα για τα επιλεγμένα φίλτρα.')
     st.subheader('Ευκαιριακές είσοδοι MACD Hook')

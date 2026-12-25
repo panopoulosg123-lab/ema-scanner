@@ -2,6 +2,7 @@
 import json, os
 from pathlib import Path
 import pandas as pd
+from scanner_catalog import observation, publish
 import yfinance as yf
 from strategy_settings import enabled
 from macd_mtf import scan
@@ -67,6 +68,7 @@ def main():
         save()
     universe=json.loads(Path("official_universe.json").read_text())
     ok=0
+    observations=[]
     for row in universe:
         symbol=row["ticker"]
         try:
@@ -79,6 +81,8 @@ def main():
         except Exception as exc:
             print(symbol,type(exc).__name__,str(exc)[:200],flush=True)
             continue
+        if signal:observations.append(observation(row,'mtf',signal,'Strict','H2'))
+        if beta:observations.append(observation(row,'mtf_beta',beta,'Beta','H2'))
         if signal:
             key="|".join([symbol,signal["date"],signal["direction"]])
             if key not in sent:
@@ -92,6 +96,7 @@ def main():
                 sent[key]=now.isoformat()
                 save()
     print("MACD MTF evaluated",ok,"of",len(universe),flush=True)
+    publish("mtf",now,ok,len(universe),observations)
     if not ok:
         raise SystemExit("No fresh symbols evaluated")
 if __name__=="__main__":

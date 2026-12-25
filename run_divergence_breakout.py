@@ -1,6 +1,7 @@
 import json, os
 from pathlib import Path
 import pandas as pd
+from scanner_catalog import observation, publish
 import yfinance as yf
 from strategy_settings import enabled
 from divergence_breakout import signals
@@ -15,6 +16,7 @@ def main():
     chat=os.environ["TELEGRAM_CHAT_ID"]
     universe=json.loads(Path("official_universe.json").read_text())
     ok=0
+    observations=[]
     for row in universe:
         symbol=row["ticker"]
         try:
@@ -31,6 +33,8 @@ def main():
             continue
         for s in events:
             if (local.date()-pd.Timestamp(s["date"]).date()).days>3: continue
+            stage=s['kind']+(' • live' if live and pd.Timestamp(s['date'])==live['date'] else '')
+            observations.append(observation(row,"divergence",s,stage))
             key="|".join([symbol,s["direction"],s["pivot"],s["low_date"],s["kind"]])
             if key in sent: continue
             send(f"MACD Divergence + Price Action • 1D • {s['direction']} • {s['kind']}\n{symbol} | Level: {s['level']:.7g} | {s['date']}",token,chat)
@@ -38,5 +42,6 @@ def main():
             STATE.parent.mkdir(exist_ok=True)
             STATE.write_text(json.dumps(sent,indent=2))
     print("Evaluated",ok,"of",len(universe),flush=True)
+    publish("divergence",now,ok,len(universe),observations)
     if not ok: raise SystemExit("No symbols evaluated")
 if __name__=="__main__": main()

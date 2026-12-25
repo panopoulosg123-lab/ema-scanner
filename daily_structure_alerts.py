@@ -2,12 +2,14 @@
 import json
 from pathlib import Path
 import pandas as pd
+from scanner_catalog import observation, publish
 import yfinance as yf
 from structure_reversal import reversals
 
 def notify_daily_structure(sent, now, send, save):
     universe = json.loads(Path("official_universe.json").read_text())
     checked = 0
+    observations=[]
     for row in universe:
         symbol = row["ticker"]
         try:
@@ -27,6 +29,7 @@ def notify_daily_structure(sent, now, send, save):
         for event in events:
             if pd.Timestamp(event["date"]) != f.index[-1]:
                 continue
+            observations.append(observation(row,"structure",event,event["stage"]))
             key = "|".join(("structure-1D", symbol, event["direction"], event["stage"], event["date"]))
             if key in sent:
                 continue
@@ -35,5 +38,6 @@ def notify_daily_structure(sent, now, send, save):
             sent[key] = f.index[-1].date().isoformat()
             save()
     print("DAILY_STRUCTURE_CHECKED", checked, "of", len(universe), flush=True)
+    publish("structure",now,checked,len(universe),observations)
     if not checked:
         raise RuntimeError("No daily structure symbols evaluated")

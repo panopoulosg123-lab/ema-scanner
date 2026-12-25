@@ -10,6 +10,7 @@ import champion_macd_addon as addon
 import champion_macd_paper as paper
 import wave3_research as w
 from strategy_settings import enabled, champion, SETTINGS
+from setup_breakouts import breakouts
 from extra_signals import extensions
 from daily_squeeze import scan_squeeze
 from ema_synod import scan_daily
@@ -90,7 +91,7 @@ def scan_shard(index, count):
                     refs['greek']=f.Close; break
             except Exception:
                 pass
-    extra=[];extra_errors=[]
+    setup_hits=[];extra=[];extra_errors=[]
     squeezes=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
@@ -101,6 +102,7 @@ def scan_shard(index, count):
             try:
                 if not f.empty and (pd.Timestamp(end)-f.index[-1]).days<=4:
                     extra.extend(extensions(f,t,market,end))
+                    setup_hits.extend(breakouts(f.loc[f.index<pd.Timestamp(end)],t,market,'1D'))
             except Exception as exc:
                 extra_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
@@ -148,7 +150,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -171,6 +173,7 @@ def merge(count):
     result={'opportunities':[q for p in parts for q in p['opportunities']],'version':VERSION,'timeframe':'1D','updated_at':datetime.now(timezone.utc).isoformat(),'total':len(items),'successful':len(rows),
             'batch_successful':len(rows),'batch_total':len(items),'coverage':coverage,'workers_completed':count,'workers_expected':count,
             'rows':sorted(rows,key=lambda r:(r['Signal'] is None,r['Market'],r['Ticker'])),'errors':errors}
+    result['setup_breakouts']=[r for p in parts for r in p.get('setup_breakouts',[])]
     result['extensions']=[r for p in parts for r in p['extensions']]
     result['extension_errors']=[r for p in parts for r in p['extension_errors']]
     result['settings']=SETTINGS

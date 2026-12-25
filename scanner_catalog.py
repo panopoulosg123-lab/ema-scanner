@@ -1,0 +1,88 @@
+"""Presentation and independent scanner snapshots. No trading or delivery filters."""
+
+from pathlib import Path
+import json
+from strategy_settings import SETTINGS, CHAMPIONS, EXTRAS, enabled
+
+FEEDS = {
+    "structure": ("structure",),
+    "divergence": ("divergence",),
+    "mtf": ("mtf", "mtf_beta"),
+}
+
+
+def publish(feed, now, checked, total, rows):
+    if not checked:
+        return
+    path = Path("data") / f"latest_{feed}.json"
+    path.parent.mkdir(exist_ok=True)
+    data = dict(updated_at=now.isoformat(), checked=checked, total=total, rows=rows)
+    path.write_text(json.dumps(data, ensure_ascii=False, allow_nan=False))
+
+
+def observation(item, key, event, stage, tf="1D"):
+    return dict(
+        Strategy=key,
+        Ticker=item["ticker"],
+        Market=item["market"],
+        Timeframe=tf,
+        Direction=event["direction"],
+        Date=str(event["date"]),
+        Stage=stage,
+        Price=float(event.get("level", event.get("price"))),
+    )
+
+
+def frames(key):
+    if key in CHAMPIONS or key == "combinations":
+        return "1D / H4"
+    if key in ("mtf", "mtf_beta"):
+        return "1M / 1W / 1D / H2 / 30m"
+    if key in ("hidden", "swing", "fractal", "ema3", "squeeze_H4", "hook_H4"):
+        return "H4"
+    if key == "hook_1W":
+        return "1W"
+    if key in EXTRAS and key.startswith("hook_"):
+        return "1D / 1W / H4"
+    if key.startswith("ema_"):
+        return "1D / 1W"
+    return "1D"
+
+
+def catalog():
+    for k in sorted(SETTINGS):
+        if k == "classic_telegram":
+            continue
+        yield {
+            "Στρατηγική": k,
+            "Πλαίσιο": frames(k),
+            "Ανίχνευση": "Ενεργή" if enabled(k) else "Ανενεργή",
+        }
+
+
+def visible(rows, cats, side, search, names):
+    return [
+        r
+        for r in rows
+        if r["Market"] in cats
+        and side in ("ALL", r["Direction"])
+        and search.casefold()
+        in (r["Ticker"] + " " + names.get(r["Ticker"], "")).casefold()
+    ]
+
+
+def setups(data):
+    for field, name in [("squeeze_on", "Squeeze"), ("ema_synods", "EMA Synod")]:
+        for r in data.get(field, []):
+            yield dict(
+                Strategy=name,
+                Ticker=r["ticker"],
+                Market=r["market"],
+                Date=r["date"],
+                Direction="—",
+                Bias=r.get("bias", "—"),
+                Size=r.get("size"),
+                Gap=r.get("gap"),
+                Flips=r.get("flips"),
+            )
+    yield from data.get("setup_breakouts", [])

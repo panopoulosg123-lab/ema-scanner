@@ -97,6 +97,7 @@ jobs:
         run: |
           if [ -f data/telegram_sent.json ]; then
             git add data/telegram_sent.json
+            if [ -f data/latest_structure.json ]; then git add data/latest_structure.json; fi
             if ! git diff --cached --quiet; then
               git commit -m "Record official Telegram alerts"
               git pull --rebase origin main
