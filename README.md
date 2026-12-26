@@ -94,3 +94,9 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 
 Παρακολούθηση
 Ακύρωση σε κλείσιμο κάτω από το χαμηλότερο χαμηλό των προηγούμενων 10 κεριών για LONG ή πάνω από το υψηλότερο υψηλό για SHORT. Το Telegram ειδοποιεί στο τελευταίο ολοκληρωμένο κερί. Η ιστορική αναπαραγωγή και η σάρωση χρησιμοποιούν την ίδια συνάρτηση daily_context.continuations.
+
+### 2.4 Wave 3 • 1D
+
+[Κανόνες](releases/wave3-daily.md) · [PDF](Emma%20Scanner/EMA-Wave3-Daily-GR.pdf) · [20 γραφήματα](releases/wave3-pilot.pdf) · [Πενταετία](releases/wave3-5y/summary.csv)
+
+Οι τρεις ειδοποιήσεις είναι οι `wave3_early`, `wave3_breakout`, `wave3_confirmed`. Στα διαγράμματα η πορτοκαλί τελεία δείχνει τη διάσπαση. Πράσινο EMA8, μπλε EMA21, κόκκινο SMA50. Για επανάληψη με προσαρμοσμένα ημερήσια OHLC σε CSV ανά σύμβολο εκτέλεσε `python wave3_study.py CACHE_DIR OUTPUT_DIR`. Το `--pilot` περιλαμβάνει επιπλέον το παράδειγμα PEP του 2019.

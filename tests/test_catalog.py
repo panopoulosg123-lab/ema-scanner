@@ -10,7 +10,7 @@ class Visibility(unittest.TestCase):
     def test_catalog_includes_quiet_strategies(self):
         keys = {r["Στρατηγική"] for r in catalog()}
         self.assertEqual(keys, set(SETTINGS) - {"classic_telegram"})
-        self.assertEqual(len([k for k in EXTRAS if "1D" in frames(k)]), 30)
+        self.assertEqual(len([k for k in EXTRAS if "1D" in frames(k)]), 32)
         self.assertEqual(len([k for k in EXTRAS if "H4" in frames(k)]), 7)
 
     def test_all_hits_survive(self):

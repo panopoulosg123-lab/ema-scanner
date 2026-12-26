@@ -189,6 +189,7 @@ else:
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
                 st.json(data['extension_errors'])
         rows=visible(data.get('extensions',[]),cats,side,search,symbols)
+        rows=[r for r in rows if r["Strategy"] != "ema_breakout"]
         if not review:
             rows=[r for r in rows if r["Strategy"] not in ("ema_warning","ema_confirmed")]
         options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})

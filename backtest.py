@@ -2,7 +2,7 @@
 import argparse
 import time
 import traceback
-from unittest.mock import patch
+from wave3_daily import events as daily_wave3
 
 import numpy as np
 import pandas as pd
@@ -18,73 +18,17 @@ COST = 0.002  # assumed round-trip cost, not measured
 TICKERS = ["SPY", "QQQ"] + [t for t in UNIVERSES["US Stocks"].values() if t not in ("SPY", "QQQ")]
 OUT = Path("backtest_results")
 
-# The production indicators only consume the last breakout value. Replay from
-# the latest eligible crossover, since every crossover resets the state.
-# Retain the exact rolling history window and pandas moving averages.
-def last_breakout(close, expansion=0.02, convergence=0.01, max_bars=52):
-    price = close.to_numpy(dtype=float)
-    a = close.ewm(span=8, adjust=False).mean().to_numpy()
-    b = close.ewm(span=21, adjust=False).mean().to_numpy()
-    c = close.rolling(50).mean().to_numpy()
-    d = a - b
-    last = len(price) - 1
-    result = pd.Series([None], dtype=object)
-    if last < 50:
-        return result
-    first = max(50, last - max_bars)
-    crosses = np.flatnonzero(
-        ((d[first-1:last] <= 0) & (d[first:last+1] > 0)) |
-        ((d[first-1:last] >= 0) & (d[first:last+1] < 0))
-    )
-    if not len(crosses):
-        return result
-    start = first + int(crosses[-1])
-    direction = 1 if d[start] > 0 else -1
-    phase = 1
-    origin = (np.min if direction > 0 else np.max)(price[max(0,start-21):start+1])
-    for i in range(start, last+1):
-        if not all(pd.notna(v) for v in (price[i], d[i], d[i-1], c[i])) or price[i] <= 0:
-            break
-        if direction*d[i] <= 0 or i-start > max_bars or direction*(price[i]-origin) < 0:
-            break
-        ordered = direction*(b[i]-c[i]) > 0
-        spread = abs(a[i]-c[i])/price[i]
-        if phase == 1:
-            if ordered and spread >= expansion:
-                phase = 2
-            continue
-        if not ordered:
-            break
-        if phase == 2:
-            old_spread = abs(a[i-1]-c[i-1])/price[i-1]
-            if spread <= convergence and spread < old_spread and abs(d[i]) < abs(d[i-1]):
-                phase = 3
-            continue
-        if spread > convergence:
-            phase = 2
-            continue
-        slopes_ok = (direction*(a[i]-a[i-1]) > 0
-                     and direction*(b[i]-b[i-1]) > 0
-                     and direction*(c[i]-c[i-1]) >= 0)
-        if (slopes_ok and direction*(price[i]-a[i]) > 0
-                and direction*(price[i-1]-a[i-1]) <= 0
-                and direction*(price[i]-price[i-1]) > 0):
-            if i == last:
-                result.iloc[0] = ("LONG" if direction > 0 else "SHORT") + " WAVE 3 BREAKOUT"
-            break
-    return result
-
-
 def indicators(close):
-    # Local to this backtest call; scanner.py remains untouched.
-    # A real None prevents pandas NaN from masking WARNING/CONFIRMED/EXPANSION.
-    with patch.object(scanner, "breakout_signals", last_breakout):
-        return scanner.indicators(close)
+    return scanner.indicators(close)
 
 
 def events(frame, ticker, timeframe, weekly):
     close = frame.Close
     rows = []
+    waves = {}
+    if timeframe == "1D":
+        for pos, side, stage in daily_wave3(frame):
+            waves.setdefault(pos, []).append(("LONG " if side == 1 else "SHORT ") + stage)
     for i in range(50, len(frame)-1):
         date = frame.index[i]
         if i % 250 == 0:
@@ -98,27 +42,29 @@ def events(frame, ticker, timeframe, weekly):
         if not result:
             continue
         alert = result.get("Alert")
-        if not isinstance(alert, str) or not alert.startswith(("LONG ", "SHORT ")):
-            continue
-        sign = 1 if alert.startswith("LONG ") else -1
-        w = weekly.loc[weekly.index <= date, "Close"]
-        w = w[w.index > date-pd.DateOffset(years=3)]
-        context = indicators(w) if timeframe == "1D" else None
-        aligned = context["Direction"] == ("LONG" if sign==1 else "SHORT") if context else None
-        entry = float(frame.Open.iloc[i+1])
-        if entry <= 0:
-            continue
-        for h in HORIZONS:
-            if i+h >= len(frame):
+        alerts = waves.get(i, [])
+        if isinstance(alert, str) and alert.startswith(("LONG ", "SHORT ")):
+            alerts.append(alert)
+        for alert in alerts:
+            sign = 1 if alert.startswith("LONG ") else -1
+            w = weekly.loc[weekly.index <= date, "Close"]
+            w = w[w.index > date-pd.DateOffset(years=3)]
+            context = indicators(w) if timeframe == "1D" else None
+            aligned = context["Direction"] == ("LONG" if sign==1 else "SHORT") if context else None
+            entry = float(frame.Open.iloc[i+1])
+            if entry <= 0:
                 continue
-            path = frame.iloc[i+1:i+h+1]
-            ret = sign*(float(path.Close.iloc[-1])/entry-1)
-            high = float(path.High.max())/entry-1
-            low = float(path.Low.min())/entry-1
-            rows.append(dict(ticker=ticker,timeframe=timeframe,date=date,alert=alert,
-                weekly_aligned=aligned,horizon=h,entry_date=path.index[0],exit_date=path.index[-1],
-                gross_return=ret,net_return=ret-COST,mfe=max(0,high if sign==1 else -low),
-                mae=min(0,low if sign==1 else -high)))
+            for h in HORIZONS:
+                if i+h >= len(frame):
+                    continue
+                path = frame.iloc[i+1:i+h+1]
+                ret = sign*(float(path.Close.iloc[-1])/entry-1)
+                high = float(path.High.max())/entry-1
+                low = float(path.Low.min())/entry-1
+                rows.append(dict(ticker=ticker,timeframe=timeframe,date=date,alert=alert,
+                    weekly_aligned=aligned,horizon=h,entry_date=path.index[0],exit_date=path.index[-1],
+                    gross_return=ret,net_return=ret-COST,mfe=max(0,high if sign==1 else -low),
+                    mae=min(0,low if sign==1 else -high)))
     return rows
 
 def main():

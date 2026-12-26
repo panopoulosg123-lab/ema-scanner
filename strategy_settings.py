@@ -2,13 +2,13 @@
 
 import json
 from pathlib import Path
+from wave3_daily import STAGES
 
 MARKETS = ("US Stocks", "Greek Stocks", "US ETFs", "Commodities", "Crypto", "Forex")
 EMA = {
     "warning": "warning",
     "confirmed": "confirmed",
     "WAVE 3 EXPANSION": "expansion",
-    "WAVE 3 BREAKOUT": "breakout",
 }
 HOOKS = (
     "approach_slow",
@@ -27,6 +27,7 @@ WAVES = {
 EXTRAS = (
     {"roblox", "roblox_rsi", "breakout_hook_ma"}
     | WAVES
+    | set(STAGES)
     | {"ema_" + key for key in EMA.values()}
     | {"hook_" + key for key in HOOKS}
 )

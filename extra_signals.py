@@ -26,6 +26,12 @@ def extensions(f, ticker, market, end):
                 )
             )
 
+    from wave3_daily import STAGES, events
+    if any(enabled(k) for k in STAGES):
+        for i, side, key in events(f):
+            if i == len(f) - 1:
+                add(key, side)
+
     if enabled("roblox") or enabled("roblox_rsi"):
         # Match the canonical research warm-up and retain independent anchors.
         for row in signals(f.loc["2018-01-01":], ticker, market):
