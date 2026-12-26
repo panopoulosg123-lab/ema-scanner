@@ -8,7 +8,10 @@ from wave3_daily import events
 PILOT = "PEP AAPL MSFT NVDA AMZN META JPM XOM WMT DIS INTC CSCO KO ABBV AMD TSLA GS V MA JNJ".split()
 
 
-def run(cache, out, pilot):
+def run(cache, out, pilot, degree=False):
+    detector = events
+    if degree:
+        from wave_degree import events as detector
     out.mkdir(exist_ok=True, parents=True)
     symbols = PILOT if pilot else sorted({r['ticker'] for r in json.loads(
         Path(__file__).with_name('official_universe.json').read_text())})
@@ -24,9 +27,9 @@ def run(cache, out, pilot):
             continue
         coverage.append((ticker, f.index[0], f.index[-1], len(f)))
         f = f.loc['2019-01-01':] if not pilot else f
-        for i, side, key in events(f):
+        for i, side, key in detector(f):
             if f.index[i] < pd.Timestamp('2021-12-25') and not (
-                    pilot and ticker == 'PEP' and str(f.index[i])[:7] in ('2019-01','2019-02')):
+                    pilot and ticker == 'PEP' and "2018-05" <= str(f.index[i])[:7] <= "2020-03"):
                 continue
             row = dict(ticker=ticker, date=f.index[i], strategy=key, side=side)
             for h in (5,10,20,60):
@@ -42,4 +45,4 @@ def run(cache, out, pilot):
 
 
 if __name__ == '__main__':
-    run(Path(sys.argv[1]),Path(sys.argv[2]),'--pilot' in sys.argv)
+    run(Path(sys.argv[1]),Path(sys.argv[2]),'--pilot' in sys.argv, '--degree' in sys.argv)

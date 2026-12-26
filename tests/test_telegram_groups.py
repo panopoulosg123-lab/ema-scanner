@@ -32,13 +32,13 @@ class DeliveryTests(unittest.TestCase):
         messages, sent = [], {}
         for _ in range(2):
             notify_extensions(data,sent,NOW,messages.append,lambda:None)
-        self.assertEqual(len(sent),35)
-        self.assertEqual(len(messages),34)
+        self.assertEqual(len(sent),39)
+        self.assertEqual(len(messages),38)
         self.assertTrue(any("AA\nBB" in m for m in messages))
         h4 = dict(timeframe="H4", extensions=[dict(base, Strategy=k, Timeframe="H4",
                   Date="2026-12-14 04:00:00") for k in keys if k.startswith("hook_")])
         notify_extensions(h4,sent,NOW,messages.append,lambda:None)
-        self.assertEqual(len(sent),42)
+        self.assertEqual(len(sent),46)
 
     def test_chunk_failure(self):
         entries = [("LONG", str(i), "🟢"*120) for i in range(100)]

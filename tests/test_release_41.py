@@ -13,7 +13,7 @@ class ReleaseManifest(unittest.TestCase):
             cases = list(csv.DictReader(f))
         hooks = {"hook_" + key for key in HOOKS}
         expected = {
-            "1D": {k for k in EXTRAS if not k.startswith("wave3_")} | CHAMPIONS | {"ema_breakout"},
+            "1D": {k for k in EXTRAS if not k.startswith(("wave3_", "degree_"))} | CHAMPIONS | {"ema_breakout"},
             "H4": hooks | CHAMPIONS,
             "1W": hooks | {"ema_breakout"} | {"ema_" + key for key in EMA.values()},
         }
@@ -56,7 +56,7 @@ class ReleaseManifest(unittest.TestCase):
         with patch("requests.get", side_effect=OSError), patch("requests.post") as send:
             app = AppTest.from_file(str(root / "app.py"), default_timeout=45).run()
             app.toggle[0].set_value(True).run()
-            for tf, count in [("1D", 32), ("H4", 7)]:
+            for tf, count in [("1D", 36), ("H4", 7)]:
                 app.radio[0].set_value(tf).run()
                 self.assertFalse(app.exception, str(app.exception))
                 self.assertTrue(

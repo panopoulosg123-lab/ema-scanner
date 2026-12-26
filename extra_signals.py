@@ -4,6 +4,7 @@ import pandas as pd
 from research.roblox_rule import signals
 from strategy_settings import EMA, SETTINGS, EXTRAS, enabled
 from telegram_hooks import current_bar
+from wave_degree import LABELS as DEGREE_LABELS
 
 
 def extensions(f, ticker, market, end):
@@ -25,6 +26,12 @@ def extensions(f, ticker, market, end):
                     Strategy=key,
                 )
             )
+
+    from wave_degree import KEYS, events as degree_events
+    if any(enabled(k) for k in KEYS):
+        for i, side, key in degree_events(f):
+            if i == len(f) - 1:
+                add(key, side)
 
     from wave3_daily import STAGES, events
     if any(enabled(k) for k in STAGES):
@@ -201,7 +208,7 @@ def notify_extensions(data, sent, now, deliver, save):
             side = r["Direction"]
             receipt = "|".join(["v4", key, r["Ticker"], tf, side, stamp])
             price = f" • {r['Close']:.7g}" if "Close" in r else ""
-            entries.append((f"{key} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price))
+            entries.append((f"{DEGREE_LABELS.get(key, key)} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price))
     for r in supplemental(data):
         tf = r["Timeframe"]
         raw = r["Date"] if tf=="H4" else r["Date"][:10]

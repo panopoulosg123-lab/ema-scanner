@@ -185,6 +185,8 @@ else:
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
     if 'extensions' in data or not review:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
+        if timeframe == "1D":
+            st.caption("Wave Degree · μηνιαία κατεύθυνση, εβδομαδιαία κύματα, ημερήσια ενεργοποίηση. Στο degree_5_exhaustion η κατεύθυνση αφορά την πιθανή αναστροφή.")
         if data.get('extension_errors'):
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
                 st.json(data['extension_errors'])

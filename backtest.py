@@ -3,6 +3,8 @@ import argparse
 import time
 import traceback
 from wave3_daily import events as daily_wave3
+from wave_degree import events as degree_events
+from itertools import chain
 
 import numpy as np
 import pandas as pd
@@ -27,7 +29,7 @@ def events(frame, ticker, timeframe, weekly):
     rows = []
     waves = {}
     if timeframe == "1D":
-        for pos, side, stage in daily_wave3(frame):
+        for pos, side, stage in chain(daily_wave3(frame), degree_events(frame)):
             waves.setdefault(pos, []).append(("LONG " if side == 1 else "SHORT ") + stage)
     for i in range(50, len(frame)-1):
         date = frame.index[i]
