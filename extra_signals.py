@@ -83,11 +83,9 @@ def extensions(f, ticker, market, end):
                     add("ema_" + EMA[name], 1 if direction == "LONG" else -1, tf, frame)
             add_hooks(frame, tf, add)
     if any(enabled(k) for k in hook25.LABELS):
-        for i, side, key, divergence, level, origin in hook25.signals(f):
-            if i == len(f)-1 and enabled(key):
-                add(key, side)
-                results[-1].update(Divergence=divergence, Level=level,
-                                   ReferenceDate=str(f.index[origin].date()), **hook25.context(f))
+        add_hook25(f, "1D", add, results)
+        for tf in ("1W", "1M"):
+            add_hook25(hook25.completed_periods(f, end, tf), tf, add, results)
     if any(enabled(k) for k in EXTRAS if k.startswith("wave_")):
         from wave3_research import averages, structure
 
@@ -121,6 +119,16 @@ def extensions(f, ticker, market, end):
     return results
 
 
+def add_hook25(frame, tf, add, rows):
+    for i, side, key, divergence, level, origin in hook25.signals(frame):
+        if i == len(frame)-1 and enabled(key):
+            add(key, side, tf, frame)
+            stamp = frame.index[origin]
+            rows[-1].update(Divergence=divergence, Level=level,
+                            ReferenceDate=str(stamp if tf == "H4" else stamp.date()),
+                            **hook25.context(frame))
+
+
 def add_hooks(frame, tf, add):
     if not any(enabled(k) for k in EXTRAS if k.startswith("hook_")):
         return
@@ -151,6 +159,8 @@ def h4_extensions(frame, ticker, market):
             )
 
     add_hooks(frame, "H4", add)
+    if any(enabled(k) for k in hook25.LABELS):
+        add_hook25(frame, "H4", add, rows)
     return rows
 
 
@@ -188,7 +198,8 @@ def notify_extensions(data, sent, now, deliver, save):
         if key not in EXTRAS or SETTINGS[key] != "telegram":
             continue
         tf = r["Timeframe"]
-        if tf not in (("1D", "1W") if data["timeframe"] == "1D" else ("H4",)):
+        daily_frames = ("1D", "1W", "1M") if key in hook25.LABELS else ("1D", "1W")
+        if tf not in (daily_frames if data["timeframe"] == "1D" else ("H4",)):
             raise ValueError("wrong extension timeframe")
         stamp = current_bar(tf, r["Date"], now)
         if stamp:

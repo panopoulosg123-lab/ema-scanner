@@ -11,7 +11,7 @@ class Visibility(unittest.TestCase):
         keys = {r["Στρατηγική"] for r in catalog()}
         self.assertEqual(keys, set(SETTINGS) - {"classic_telegram"})
         self.assertEqual(len([k for k in EXTRAS if "1D" in frames(k)]), 38)
-        self.assertEqual(len([k for k in EXTRAS if "H4" in frames(k)]), 7)
+        self.assertEqual(len([k for k in EXTRAS if "H4" in frames(k)]), 10)
 
     def test_all_hits_survive(self):
         event = dict(direction="SHORT", date="2026-01-05", price=50)

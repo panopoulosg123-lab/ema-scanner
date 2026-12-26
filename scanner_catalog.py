@@ -34,6 +34,8 @@ def observation(item, key, event, stage, tf="1D"):
 
 
 def frames(key):
+    if key.startswith("macd25_"):
+        return "1D / 1W / 1M / H4"
     if key == "ema_original":
         return "1D / 1W"
     if key == "ema_legacy_h4":

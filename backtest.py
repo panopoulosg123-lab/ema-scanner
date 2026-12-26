@@ -4,8 +4,7 @@ import time
 import traceback
 from wave3_daily import events as daily_wave3
 from wave_degree import events as degree_events
-from hook25 import events as hook25_events
-from itertools import chain
+from hook25 import events as hook25_events, completed_periods
 
 import numpy as np
 import pandas as pd
@@ -25,14 +24,19 @@ def indicators(close):
     return scanner.indicators(close)
 
 
-def events(frame, ticker, timeframe, weekly):
+def events(frame, ticker, timeframe, weekly, hook_only=False, include_hook=True):
     close = frame.Close
     rows = []
     waves = {}
-    if timeframe == "1D":
-        for pos, side, stage in chain(daily_wave3(frame), degree_events(frame), hook25_events(frame)):
+    sources = []
+    if timeframe == "1D" and not hook_only:
+        sources.extend([daily_wave3(frame), degree_events(frame)])
+    if include_hook:
+        sources.append(hook25_events(frame))
+    for source in sources:
+        for pos, side, stage in source:
             waves.setdefault(pos, []).append(("LONG " if side == 1 else "SHORT ") + stage)
-    for i in range(50, len(frame)-1):
+    for i in range(1, len(frame)-1):
         date = frame.index[i]
         if i % 250 == 0:
             print(f"  {ticker} {timeframe}: {i}/{len(frame)-1} bars", flush=True)
@@ -41,10 +45,8 @@ def events(frame, ticker, timeframe, weekly):
         # Match production's rolling three-year input window.
         history = close.iloc[:i+1]
         history = history[history.index > date-pd.DateOffset(years=3)]
-        result = indicators(history)
-        if not result:
-            continue
-        alert = result.get("Alert")
+        result = indicators(history) if not hook_only and i >= 50 and timeframe in ("1D", "1W") else None
+        alert = result.get("Alert") if result else None
         alerts = waves.get(i, [])
         if isinstance(alert, str) and alert.startswith(("LONG ", "SHORT ")):
             alerts.append(alert)
@@ -96,11 +98,13 @@ def main():
             w = w[w.index < END]
             print(f"  {ticker}: {len(f)} daily bars; evaluating", flush=True)
             daily = events(f,ticker,"1D",w)
-            weekly = events(w,ticker,"1W",w)
-            rows.extend(daily + weekly)
+            weekly = events(w,ticker,"1W",w,include_hook=False)
+            monthly = events(completed_periods(f, END, "1M"),ticker,"1M",w,hook_only=True)
+            weekly.extend(events(completed_periods(f, END, "1W"),ticker,"1W",w,hook_only=True))
+            rows.extend(daily + weekly + monthly)
             coverage.append(dict(ticker=ticker,status="ok",daily_bars=len(f),weekly_bars=len(w),
                                  first_date=f.index[0],last_date=f.index[-1],
-                                 daily_event_horizons=len(daily),weekly_event_horizons=len(weekly)))
+                                 daily_event_horizons=len(daily),weekly_event_horizons=len(weekly),monthly_event_horizons=len(monthly)))
             print(f"[{number}/{len(tickers)}] {ticker}: {len(daily)+len(weekly)} event-horizon rows, {time.monotonic()-t0:.1f}s", flush=True)
         except Exception as exc:
             errors.append({"ticker":ticker,"error":str(exc),"traceback":traceback.format_exc()})

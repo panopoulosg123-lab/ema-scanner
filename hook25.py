@@ -1,9 +1,20 @@
-"""Daily 2.5. Inputs are sorted, completed bars. No MA or pivot gate."""
+"""Multi-timeframe 2.5. Inputs are sorted, completed bars. No MA or pivot gate."""
 import numpy as np
+import pandas as pd
 from macd_mtf import macd
 
 APPROACH, HOOK, BREAK = "macd25_approach", "macd25_hook", "macd25_breakout"
 LABELS = {APPROACH: "2.5 MACD Approach", HOOK: "2.5 MACD Hook", BREAK: "2.5 Hook Breakout"}
+
+
+def completed_periods(daily, end, tf):
+    """Label by calendar period end. The UTC date end itself is excluded."""
+    cutoff = pd.Timestamp(end).normalize()
+    rule = {"1W": "W-SUN", "1M": pd.offsets.MonthEnd()}[tf]
+    bars = daily.loc[daily.index < cutoff].resample(rule).agg(
+        dict(Open="first", High="max", Low="min", Close="last")
+    ).dropna()
+    return bars.loc[bars.index < cutoff]
 
 
 def signals(frame):

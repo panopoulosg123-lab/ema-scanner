@@ -28,6 +28,8 @@ def section(data, tf):
             counts[k]
             if daily and k in EXTRAS and "1W" in frames(k):
                 counts[k+" 1W"]
+                if k in HOOK25_LABELS:
+                    counts[k+" 1M"]
     if daily:
         from setup_breakouts import ACC_BREAKS
         for key, name in ACC_BREAKS.items():
@@ -55,7 +57,7 @@ def section(data, tf):
             counts[f"champion_{row['Market']}_{s['direction']}"].add(row["Ticker"])
     for row in data.get("extensions", []) + data.get("indications", []):
         if row["Strategy"] in keys and enabled(row["Strategy"]):
-            suffix = " 1W" if row.get("Timeframe")=="1W" else ""
+            suffix = " "+row["Timeframe"] if row.get("Timeframe") in ("1W","1M") else ""
             add(row["Strategy"]+suffix, row)
     for row in data.get("opportunities", []):
         add("hook_"+row["Timeframe"], row)

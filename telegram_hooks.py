@@ -17,7 +17,8 @@ def current_bar(tf, raw, now):
         bar = date.fromisoformat(raw)
         # 1W is labelled by Sunday. Only send after the week closes, never backfill
         # last week's opportunities from a midweek dashboard refresh.
-        if (now.date() - bar).days == 1 and (tf == '1D' or bar.weekday() == 6):
+        if (now.date() - bar).days == 1 and (tf == '1D' or (tf == '1W' and bar.weekday() == 6)
+                                             or (tf == '1M' and now.day == 1)):
             return bar.isoformat()
     return None
 

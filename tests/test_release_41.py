@@ -56,7 +56,7 @@ class ReleaseManifest(unittest.TestCase):
         with patch("requests.get", side_effect=OSError), patch("requests.post") as send:
             app = AppTest.from_file(str(root / "app.py"), default_timeout=45).run()
             app.toggle[0].set_value(True).run()
-            for tf, count in [("1D", 38), ("H4", 7)]:
+            for tf, count in [("1D", 38), ("H4", 10)]:
                 app.radio[0].set_value(tf).run()
                 self.assertFalse(app.exception, str(app.exception))
                 self.assertTrue(

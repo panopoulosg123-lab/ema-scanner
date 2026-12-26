@@ -198,7 +198,7 @@ else:
         options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})
         if options:
             if not review:
-                st.caption('Σήματα ανά στρατηγική μετά τα φίλτρα αγοράς, κατεύθυνσης και συμβόλου. Το 1D περιλαμβάνει και εβδομαδιαίες ενδείξεις.')
+                st.caption('Σήματα ανά στρατηγική μετά τα φίλτρα αγοράς, κατεύθυνσης και συμβόλου. Το 1D περιλαμβάνει εβδομαδιαίες και μηνιαίες ενδείξεις. Δείτε τη στήλη Timeframe στο CSV.')
                 summary=[]
                 for key in options:
                     found=[r for r in rows if r['Strategy']==key]

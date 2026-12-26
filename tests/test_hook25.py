@@ -29,7 +29,7 @@ class DailyHook(unittest.TestCase):
             self.assertEqual(row['Strategy'],h.HOOK)
             self.assertFalse(row['Divergence'])
             self.assertIsNone(row['SMA200'])
-            self.assertEqual(frames(h.HOOK),'1D')
+            self.assertEqual(frames(h.HOOK),'1D / 1W / 1M / H4')
             now = f.index[42].tz_localize('UTC')+pd.Timedelta(days=1)
             sent, msg = {}, []
             for _ in range(2):
@@ -52,3 +52,34 @@ class DailyHook(unittest.TestCase):
         g.iloc[38, g.columns.get_loc('m')] = -2
         with patch.object(h,'macd',return_value=g):
             self.assertTrue(all(r[3] for r in h.signals(f)))
+
+class MultiFrame(unittest.TestCase):
+    def test_calendar_boundaries(self):
+        dates = pd.date_range('2025-08-01', '2025-09-10')
+        f = pd.DataFrame(dict(Open=1., High=2., Low=.5, Close=1.), index=dates)
+        for tf in ('1W','1M'):
+            before = h.completed_periods(f,'2025-08-31',tf)
+            after = h.completed_periods(f,'2025-09-01',tf)
+            self.assertEqual(len(after),len(before)+1)
+            self.assertEqual(after.index[-1],pd.Timestamp('2025-08-31'))
+            self.assertEqual(after.High.iloc[-1],2.)
+
+    def test_same_stamp_separate_receipts(self):
+        now = pd.Timestamp('2025-09-01T04:05Z')
+        sent, messages = {}, []
+        for tf in ('1M','1W','1D','H4'):
+            row = dict(Timeframe=tf, Date='2025-09-01 04:00:00' if tf=='H4' else '2025-08-31',
+                       Direction='LONG',Ticker='TEST',Strategy=h.HOOK)
+            data = dict(timeframe='H4' if tf=='H4' else '1D',extensions=[row])
+            for _ in range(2):
+                notify_extensions(data,sent,now,messages.append,lambda:None)
+        self.assertEqual(len(sent),4)
+        self.assertEqual(len(messages),4)
+        from telegram_hooks import current_bar
+        self.assertIsNone(current_bar('1M','2025-08-24',pd.Timestamp('2025-08-25T04:00Z')))
+        self.assertIsNone(current_bar('1M','2025-08-31',pd.Timestamp('2025-09-02T04:00Z')))
+
+    def test_repeat_without_cross(self):
+        f,g = DailyHook().bars(1,[.4,.7,.3,.5],last=0)
+        with patch.object(h,'macd',return_value=g):
+            self.assertEqual([i for i,_,key in h.events(f) if key==h.HOOK],[41,43])
