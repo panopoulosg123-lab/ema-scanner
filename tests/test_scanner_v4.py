@@ -74,6 +74,6 @@ class Scanner(unittest.TestCase):
             send.side_effect = None
             run()
             run()
-            self.assertEqual(send.call_count, 2)
+            self.assertEqual(send.call_count, 3)
             self.assertEqual(len(sent), 2)
-            save.assert_called_once()
+            self.assertEqual(save.call_count, 2)

@@ -42,7 +42,8 @@ def notify_extra(data,route,sent,now,markets,deliver,save,*,standalone_classic=F
         for _,keys in batch:
             for key in keys:sent[key]=now.isoformat()
         save();batch.clear()
-    for k in sorted(rows,key=lambda a:(a not in combos,a)):
+    previous=None
+    for k in sorted(rows,key=lambda a:(a not in combos,a[2],tuple(r['Strategy'] for r in rows[a]),a)):
         tf,t,s,stamp=k
         ident='|'.join(k);keys=[];lines=[]
         if k in combos:
@@ -79,6 +80,8 @@ def notify_extra(data,route,sent,now,markets,deliver,save,*,standalone_classic=F
             title+=f"\n{markets[rec['Market']]} • κλείσιμο {rec['Close']:.7g}"
         msg='\n'.join([title,*lines]);n=len(msg.encode('utf-16-le'))//2+2
         if n>3200:raise ValueError('observation too large')
-        if size+n>3200:flush();size=0
+        group=(tf,s,tuple(r['Strategy'] for r in rows[k]),k in combos)
+        if group!=previous or size+n>3200:flush();size=0
+        previous=group
         size+=n;batch.append((msg,keys));count+=len(keys)
     flush();print('V3_TELEGRAM_SENT',route,count,flush=True)

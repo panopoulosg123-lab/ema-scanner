@@ -54,7 +54,9 @@ def main():
         send(header+'\n\n'.join(digest(r,s) for _,r,s in group)+footer,token,chat)
         for k,r,s in group:sent[k]=s['date']
         save()
-    for entry in rows:
+    for entry in sorted(rows,key=lambda x:x[2]['direction']):
+        if group and group[-1][2]['direction']!=entry[2]['direction']:
+            flush(group);group=[];length=len(header)+len(footer)
         n=len(digest(entry[1],entry[2]))+2
         if length+n>3500:flush(group);group=[];length=len(header)+len(footer)
         group.append(entry);length+=n

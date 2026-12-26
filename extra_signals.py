@@ -154,9 +154,28 @@ def h4_extensions(frame, ticker, market):
     return rows
 
 
+def supplemental(data):
+    from historical_rules import proximity
+    for r in data.get("legacy_hits", []):
+        key = "forex_tests" if r["Strategy"].startswith("FX ") else "structure_beta"
+        if enabled(key):
+            yield dict(r, Timeframe="1D")
+    for r in data.get("setup_breakouts", []):
+        key = "synod" if r["Strategy"].startswith("EMA") else "squeeze_" + data["timeframe"]
+        if enabled(key):
+            yield dict(r, Timeframe=data["timeframe"])
+    for r in data.get("profiles", []):
+        tf = r["Timeframe"].split()[0]
+        if not enabled("ema_legacy_h4" if tf=="H4" else "ema_original"):
+            continue
+        status = proximity(r["Distance"])
+        if status != "OUT":
+            yield dict(r, Strategy="EMA " + status + " • " + r["Timeframe"], Timeframe=tf)
+
+
 def notify_extensions(data, sent, now, deliver, save):
-    # One receipt per symbol, side, timeframe, bar and variant. Bundle siblings.
-    batches = {}
+    from telegram_groups import deliver_groups
+    entries = []
     for r in data.get("extensions", []):
         key = r["Strategy"]
         if key not in EXTRAS or SETTINGS[key] != "telegram":
@@ -165,18 +184,22 @@ def notify_extensions(data, sent, now, deliver, save):
         if tf not in (("1D", "1W") if data["timeframe"] == "1D" else ("H4",)):
             raise ValueError("wrong extension timeframe")
         stamp = current_bar(tf, r["Date"], now)
+        if stamp:
+            side = r["Direction"]
+            receipt = "|".join(["v4", key, r["Ticker"], tf, side, stamp])
+            price = f" • {r['Close']:.7g}" if "Close" in r else ""
+            entries.append((f"{key} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price))
+    for r in supplemental(data):
+        tf = r["Timeframe"]
+        raw = r["Date"] if tf=="H4" else r["Date"][:10]
+        # The original weekly EMA profile closes Friday, unlike Sunday hooks.
+        stamp = current_bar("1D" if tf=="1W" else tf, raw, now)
         if not stamp:
             continue
-        ident = "|".join([r["Ticker"], tf, r["Direction"], stamp])
-        receipt = "v4|" + key + "|" + ident
-        if receipt not in sent:
-            batches.setdefault(ident, {})[receipt] = key
-    for ident, entries in batches.items():
-        deliver(
-            "EMA Scanner • Έρευνα • "
-            + " · ".join(ident.split("|"))
-            + "\n"
-            + ", ".join(entries.values())
-        )
-        sent.update({k: now.isoformat() for k in entries})
-        save()
+        name, side = r["Strategy"], r["Direction"]
+        receipt = "|".join(["setup", name, r["Ticker"], tf, side, stamp])
+        detail = f" • {r['Distance']:.3f}%" if "Distance" in r else ""
+        if "Setup" in r:
+            detail += " • αρχικό κερί " + r["Setup"]
+        entries.append((f"{name} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + detail))
+    deliver_groups(entries, sent, now, deliver, save)

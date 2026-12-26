@@ -68,6 +68,8 @@ def main():
         save()
     universe=json.loads(Path("official_universe.json").read_text())
     ok=0
+    from telegram_groups import deliver_groups
+    entries=[]
     observations=[]
     for row in universe:
         symbol=row["ticker"]
@@ -85,16 +87,13 @@ def main():
         if beta:observations.append(observation(row,'mtf_beta',beta,'Beta','H2'))
         if signal:
             key="|".join([symbol,signal["date"],signal["direction"]])
-            if key not in sent:
-                send(f"MACD MTF + Price Action • {signal['direction']} • {symbol}\n2H: {signal['date']} | Close: {signal['price']:.7g}",token,chat)
-                sent[key]=now.isoformat()
-                save()
+            entries.append((f"MACD MTF + Price Action • {signal['direction']}", key,
+                            f"{symbol} • 2H {signal['date']} | Close: {signal['price']:.7g}"))
         if beta:
             key="|".join(["BETA",symbol,beta["date"],beta["direction"]])
-            if key not in sent:
-                send(f"MACD MTF BETA • PAPER TEST • {beta['direction']} • {symbol}\n2H: {beta['date']} | Close: {beta['price']:.7g}",token,chat)
-                sent[key]=now.isoformat()
-                save()
+            entries.append((f"MACD MTF BETA • PAPER TEST • {beta['direction']}", key,
+                            f"{symbol} • 2H {beta['date']} | Close: {beta['price']:.7g}"))
+    deliver_groups(entries,sent,now,lambda msg:send(msg,token,chat),save)
     print("MACD MTF evaluated",ok,"of",len(universe),flush=True)
     publish("mtf",now,ok,len(universe),observations)
     if not ok:

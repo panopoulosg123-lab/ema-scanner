@@ -67,7 +67,10 @@ def notify(data, route, sent, now, markets, deliver, save):
             save()
             batch.clear()
         size = len(header) + len(footer)
-        for key in sorted(entries):
+        for key in sorted(entries,key=lambda k:k.split('|')[-1]):
+            if batch and batch[-1].split('|')[-1]!=key.split('|')[-1]:
+                flush()
+                size = len(header) + len(footer)
             n = len(entries[key])+2
             if size+n>3400:
                 flush()

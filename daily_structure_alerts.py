@@ -26,6 +26,8 @@ def recent(f):
 def notify_daily_structure(sent, now, send, save):
     universe = json.loads(Path("official_universe.json").read_text())
     checked = 0
+    from telegram_groups import deliver_groups
+    entries=[]
     observations=[]
     for row in universe:
         symbol = row["ticker"]
@@ -53,9 +55,8 @@ def notify_daily_structure(sent, now, send, save):
             key = "|".join((strategy+"-1D", symbol, event["direction"], event["stage"], event["date"]))
             if key in sent:
                 continue
-            send(message(symbol, event, ctx))
-            sent[key] = f.index[-1].date().isoformat()
-            save()
+            entries.append((strategy+" • 1D • "+event["direction"],key,message(symbol,event,ctx)))
+    deliver_groups(entries,sent,now,send,save)
     print("DAILY_STRUCTURE_CHECKED", checked, "of", len(universe), flush=True)
     publish("structure",now,checked,len(universe),observations)
     if not checked:

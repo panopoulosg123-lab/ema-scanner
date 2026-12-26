@@ -42,7 +42,7 @@ def digest(row,s):
 
 _last_send = None
 
-def send(message, token, chat):
+def send(message, token, chat, *, retries=2):
     global _last_send
     if _last_send is not None:
         time.sleep(max(0, 1.1 - (time.monotonic() - _last_send)))
@@ -58,6 +58,14 @@ def send(message, token, chat):
     except HTTPError as exc:
         # Never log the exception, response body or URL (contains the bot token).
         status = exc.code if type(exc.code) is int and 100 <= exc.code <= 599 else 'unknown'
+        if status == 429 and retries:
+            try:
+                delay = int(json.loads(exc.read())["parameters"]["retry_after"])
+            except (ValueError, KeyError, TypeError, OSError):
+                delay = 30
+            if 0 < delay <= 120:
+                time.sleep(delay + 1)
+                return send(message, token, chat, retries=retries-1)
         raise RuntimeError(f'Telegram delivery failed: HTTP {status}') from None
     except (TimeoutError, URLError):
         raise RuntimeError('Telegram delivery failed: network or timeout') from None
@@ -90,7 +98,9 @@ def main():
         send(header+'\n\n'.join(digest(r,s) for _,r,s in group)+footer,token,chat)
         for k,r,s in group:sent[k]=s['date']
         save()
-    for entry in rows:
+    for entry in sorted(rows,key=lambda x:x[2]['direction']):
+        if group and group[-1][2]['direction']!=entry[2]['direction']:
+            flush(group);group=[];length=len(header)+len(footer)
         n=len(digest(entry[1],entry[2]))+2
         if length+n>3500:flush(group);group=[];length=len(header)+len(footer)
         group.append(entry);length+=n
@@ -102,6 +112,10 @@ def main():
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     if any(enabled(k) for k in ("structure", "bullish_pullback", "bearish_pullback")):notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
+
+    if "batch_total" in data:
+        from telegram_report import report
+        report(data,sent,now,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)

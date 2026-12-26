@@ -106,12 +106,16 @@ def notify_synods(data, sent, now, markets, deliver, save):
                 save()
                 batch.clear()
 
-        for r in sorted(events, key=lambda x: (x['market'], x['ticker'])):
+        previous = None
+        for r in sorted(events, key=lambda x: (x['bias'], x['market'], x['ticker'])):
             if r['size'] != n or not current_bar('1D', r['date'], now):
                 continue
             key = f"synod-{n}|{r['ticker']}|{r['date']}"
             if key in sent or key in batch:
                 continue
+            if previous != r['bias']:
+                flush()
+            previous = r['bias']
             line = (f"{r['ticker']} • {markets[r['market']]} • {r['date']} • "
                     f"{r['gap']:.3f}% • κλίση EMA8/21 {r['bias']}")
             if "motion" in r:

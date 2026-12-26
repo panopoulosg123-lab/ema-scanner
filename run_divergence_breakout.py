@@ -16,6 +16,8 @@ def main():
     chat=os.environ["TELEGRAM_CHAT_ID"]
     universe=json.loads(Path("official_universe.json").read_text())
     ok=0
+    from telegram_groups import deliver_groups
+    entries=[]
     observations=[]
     for row in universe:
         symbol=row["ticker"]
@@ -37,10 +39,12 @@ def main():
             observations.append(observation(row,"divergence",s,stage))
             key="|".join([symbol,s["direction"],s["pivot"],s["low_date"],s["kind"]])
             if key in sent: continue
-            send(f"MACD Divergence + Price Action • 1D • {s['direction']} • {s['kind']}\n{symbol} | Level: {s['level']:.7g} | {s['date']}",token,chat)
-            sent[key]=now.isoformat()
-            STATE.parent.mkdir(exist_ok=True)
-            STATE.write_text(json.dumps(sent,indent=2))
+            entries.append((f"MACD Divergence + Price Action • 1D • {s['direction']} • {stage}",key,
+                            f"{symbol} | Level: {s['level']:.7g} | {s['date']}"))
+    def save():
+        STATE.parent.mkdir(exist_ok=True)
+        STATE.write_text(json.dumps(sent,indent=2))
+    deliver_groups(entries,sent,now,lambda msg:send(msg,token,chat),save)
     print("Evaluated",ok,"of",len(universe),flush=True)
     publish("divergence",now,ok,len(universe),observations)
     if not ok: raise SystemExit("No symbols evaluated")

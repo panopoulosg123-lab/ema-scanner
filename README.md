@@ -28,3 +28,9 @@ The Streamlit dashboard reads only official snapshots. Deploy `app.py` from main
 
 ## Official H4 extension
 The same official scanner now also checks four-hour bars via `.github/workflows/official-h4-scan.yml`. Six markets and the same fixed universe and both directions; the daily and H4 snapshots and delivery histories remain separate. Yahoo Finance hourly history (up to 720 days) is aggregated into completed session-anchored equity bars, including shorter session-end candles, and UTC four-hour buckets for other assets. FX and commodity buckets may contain fewer hours at market breaks. Runs at four-hour UTC checkpoints and additional US session checkpoints; skips markets with no new expected close. Separate H4 snapshot and Telegram deduplication state; old crossover logic remains retired. Historical H4 metrics are separate retrospective measurements, not the daily five-year rate, and not a guarantee or independent forward validation. No orders.
+
+### Telegram strategy coverage
+
+All 28 active extensions use Telegram. Seven Hook variants also run on H4. The daily route includes weekly signals, standalone classic MACD divergence, structure and FX rules, setup breaks and EMA proximity (MATCH up to 0.10%, NEAR up to 0.15%). Friday EMA profiles are eligible on Saturday UTC. Sunday weekly extensions are eligible on Monday. EMA Warning, EMA Confirmed, standalone 8/21 cross and Mixed remain retired.
+
+The daily job sends a single UTC-dated summary of the latest available snapshots, including zero counts. H4 uses the latest batch and cached Elliott candidates. Structure counts only age-zero observations. Individual feeds retain their own update times. A partial scan may undercount signals. Receipts persist per accepted chunk and are committed by the workflow. A crash before persistence or a lost Telegram acknowledgement can still cause repeat delivery.
