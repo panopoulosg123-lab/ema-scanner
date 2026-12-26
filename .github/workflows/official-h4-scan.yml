@@ -30,6 +30,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_hook_delivery.py
       - run: python -m unittest discover -s tests -p test_multisignal.py
       - run: python -m unittest discover -s tests -p test_scanner_v4.py
+      - run: python -m unittest discover -s tests -p test_telegram_groups.py
       - run: python -m unittest discover -s tests -p test_historical_rules.py
       - id: plan
         if: github.event_name != 'push'
@@ -74,7 +75,7 @@ jobs:
     needs: [prepare, scan]
     if: needs.prepare.outputs.active == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 45
     permissions:
       contents: write
     steps:
