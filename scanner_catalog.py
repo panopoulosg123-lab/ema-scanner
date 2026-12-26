@@ -85,6 +85,8 @@ def setups(data):
                 Date=r["date"],
                 Direction="—",
                 Bias=r.get("bias", "—"),
+                **({"EMA8/21": r["motion"], "Κλείσιμο": r["close"],
+                    "Θέση κλεισίματος": r["position"]} if "motion" in r else {}),
                 Size=r.get("size"),
                 Gap=r.get("gap"),
                 Flips=r.get("flips"),

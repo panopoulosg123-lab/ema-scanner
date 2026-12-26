@@ -50,3 +50,28 @@ class SynodTests(unittest.TestCase):
         self.assertEqual(len(messages),4)
         self.assertIn('Μικτή',messages[0])
         self.assertEqual(len(sent),4)
+
+    def test_motion_and_price(self):
+        from ema_synod import pair_motion, price_position
+        for old,new,expected in [(-2,-1,"Ανοδική σύγκλιση"),(2,1,"Καθοδική σύγκλιση"),
+                                 (-2,1,"Ανοδική διασταύρωση"),(2,-1,"Καθοδική διασταύρωση"),
+                                 (1,0,"Ταύτιση"),(1,2,"Απομάκρυνση"),(1,1,"Σταθερή απόσταση")]:
+            self.assertEqual(pair_motion((10+old,10),(10+new,10)),expected)
+        self.assertEqual(price_position(10,[9,10,11,float('nan')]),
+                         'πάνω από EMA8 · κάτω από EMA50 · ίσο με EMA21')
+
+    def test_context_delivery(self):
+        from ema_synod import scan_daily
+        from scanner_catalog import setups
+        import pandas as pd
+        f = pd.DataFrame({'Close':[100.]*200+[90.,100.],'High':101.,'Low':89.},
+                         index=pd.date_range(end='2026-12-18',periods=202))
+        rows = scan_daily(f,'ABC','US','2026-12-19')
+        self.assertEqual(rows[0]['motion'],'Ανοδική σύγκλιση')
+        data = dict(version=VERSION,timeframe='1D',ema_synods=rows)
+        self.assertEqual(next(setups(data))['Θέση κλεισίματος'],rows[0]['position'])
+        messages=[]
+        notify_synods(data,{},datetime(2026,12,19,tzinfo=timezone.utc),
+                      {'US':'US'},messages.append,lambda:None)
+        self.assertIn('8/21: Ανοδική σύγκλιση',messages[0])
+        self.assertIn('Κλείσιμο 100 πάνω από EMA8/21/50/200',messages[0])
