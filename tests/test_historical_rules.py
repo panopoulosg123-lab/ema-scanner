@@ -18,9 +18,9 @@ class Profiles(unittest.TestCase):
     def test_thresholds(self):
         self.assertEqual(
             [hr.proximity(x) for x in [0.10, 0.11, 0.15, 0.16]],
-            ["MATCH", "NEAR", "NEAR", "OUT"],
+            ["MATCH", "OUT", "OUT", "OUT"],
         )
-        self.assertEqual(hr.proximity(0.5, 0.4, 0.6), "NEAR")
+        self.assertEqual(hr.proximity(0.5, 0.4), "OUT")
 
     def test_direction_without_standalone_cross(self):
         for last, sign in [(101, "LONG"), (99, "SHORT")]:

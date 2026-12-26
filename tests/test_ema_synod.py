@@ -16,18 +16,18 @@ class SynodTests(unittest.TestCase):
     def test_entries(self):
         old = (97,99,101,110)
         new = (99.5,100,100.3,90)
-        self.assertEqual(signals(old,new), [2,3])
+        self.assertEqual(signals(old,new), [3])
         self.assertEqual(signals(old,new,(99.7,100.1,100.2,90)), [])
         for close in (30, 99.8, 200):
             events = detect([(old,200),(new,close)])
-            self.assertEqual([r['bias'] for r in events], ['LONG','LONG'])
+            self.assertEqual([r['bias'] for r in events], ['LONG'])
         mirror = lambda row: tuple(200-x for x in row)
         self.assertEqual([r['bias'] for r in detect([(mirror(old),80),(mirror(new),150)])],
-                         ['SHORT','SHORT'])
+                         ['SHORT'])
         self.assertEqual(signals(old,(100.1,100,100.3,90)), [])
         self.assertEqual(signals(old,(100,100,100.3,90)), [])
-        self.assertEqual(signals(old,(99.5,100,99.8,90)), [2])
-        self.assertEqual(signals(old,(99.5,100,105,90)), [2])
+        self.assertEqual(signals(old,(99.5,100,99.8,90)), [])
+        self.assertEqual(signals(old,(99.5,100,105,90)), [])
         self.assertEqual(signals(old,(98.3,98.8,99,90)), [])
         self.assertEqual(signals(old,(98,100,100.3,90)), [])
 
@@ -65,9 +65,9 @@ class SynodTests(unittest.TestCase):
         self.assertFalse(sent)
         run(19,messages.append)
         run(19,messages.append)
-        self.assertEqual(len(messages),2)
+        self.assertEqual(len(messages),1)
         self.assertFalse(any(k.startswith('synod-0') for k in sent))
-        self.assertEqual(len(sent),2)
+        self.assertEqual(len(sent),1)
 
     def test_motion_and_price(self):
         from ema_synod import pair_motion, price_position
@@ -82,7 +82,7 @@ class SynodTests(unittest.TestCase):
         from ema_synod import scan_daily
         from scanner_catalog import setups
         import pandas as pd
-        f = pd.DataFrame({'Close':[100.]*200+[90.,100.],'High':101.,'Low':89.},
+        f = pd.DataFrame({'Close':[100.]*200+[94.,100.],'High':101.,'Low':89.},
                          index=pd.date_range(end='2026-12-18',periods=202))
         rows = scan_daily(f,'ABC','US','2026-12-19')
         self.assertEqual(rows[0]['motion'],'Ανοδική σύγκλιση')
@@ -93,3 +93,32 @@ class SynodTests(unittest.TestCase):
                       {'US':'US'},messages.append,lambda:None)
         self.assertIn('8/21: Ανοδική σύγκλιση',messages[0])
         self.assertIn('Κλείσιμο 100 πάνω από EMA8/21 και SMA50/200',messages[0])
+
+    def test_tangled(self):
+        from telegram_report import section
+        from scanner_catalog import setups
+        from extra_signals import supplemental
+        x,y,z = (100,100.1,100.2),(100.1,100,100.2),(100.2,100,100.1)
+        def events(rows):
+            return detect([(row, 100) for row in rows])
+        rows = [x]*9+[y,z]
+        self.assertFalse(events(rows[1:]))
+        self.assertFalse(events([x]*9+[y,x]))
+        self.assertFalse(events([x]*10+[z]))
+        self.assertFalse(events([(98,100,100)]+rows[1:]))
+        self.assertFalse(events(rows+[x]))
+        event, = events(rows)
+        self.assertEqual((event['flips'],event['bias']), (2,'NEUTRAL'))
+        event.update(ticker='ABC',market='US',date='2026-12-18')
+        data=dict(timeframe='1D',version=VERSION,ema_synods=[event],rows=[],
+                  profiles=[dict(Timeframe='1D · 1y',Distance=0.11)])
+        self.assertEqual(list(supplemental(data)),[])
+        self.assertEqual(section(data,'1D')['synod_tangled'],1)
+        self.assertEqual(next(setups(data))['Strategy'],'EMA Synod Tangled')
+        messages,sent=[],{}
+        for _ in range(2):
+            notify_synods(data,sent,datetime(2026,12,19,tzinfo=timezone.utc),
+                          {'US':'US'},messages.append,lambda:None)
+        self.assertEqual(len(messages),1)
+        self.assertIn('NEUTRAL',messages[0])
+        self.assertIn('2/4',messages[0])

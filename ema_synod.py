@@ -9,7 +9,8 @@ PERIODS = (8, 21, 50, 200)
 MAX_GAP_PERCENT = 1.0
 
 
-def candidate(prev, values, n):
+def candidate(prev, values):
+    n = 3
     old, new = prev[:n], values[:n]
     if len(old) != n or len(new) != n or not all(isfinite(x) and x > 0 for x in (*old, *new)):
         return None
@@ -28,16 +29,61 @@ def candidate(prev, values, n):
         return dict(size=n, gap=gap, bias="LONG" if new[0] > old[0] else "SHORT")
 
 
+def tangled(history):
+    if len(history) < 11:
+        return None
+    rows = [values[:3] for values, _ in history[-11:]]
+    if not all(isfinite(x) and x > 0 for row in rows for x in row):
+        return None
+    high, low = max(rows[-1]), min(rows[-1])
+    gap = 200 * (high - low) / (high + low)
+    if gap > MAX_GAP_PERCENT:
+        return None
+    slopes = [sum(100 * (b[i]-a[i])/a[i] for a,b in zip(rows,rows[1:])) / 10
+              for i in range(3)]
+    if max(map(abs, slopes)) > 0.10 + 1e-12:
+        return None
+    # Ties retain the last strict ordering within the five-close window.
+    signs, participants, changes = {}, set(), 0
+    for row in rows[-5:]:
+        changed = False
+        for i,j in ((0,1),(0,2),(1,2)):
+            delta = row[i]-row[j]
+            if delta == 0:
+                continue
+            if signs.get((i,j),0)*delta < 0:
+                changed = True
+                participants.update((i,j))
+            signs[i,j] = delta
+        changes += changed
+    if changes >= 2 and len(participants)==3:
+        return dict(size=3, variant="tangled", bias="NEUTRAL", gap=gap,
+                    flips=changes, slopes=slopes)
+
+
 def detect(history):
-    if len(history) < 2:
+    if len(history)<2:
         return []
-    prev, values = history[-2][0], history[-1][0]
     results = []
-    for n in (2, 3):
-        event = candidate(prev, values, n)
-        if event and (len(history) == 2 or not candidate(history[-3][0], prev, n)):
-            results.append(event)
+    event = candidate(history[-2][0],history[-1][0])
+    if event and (len(history)==2 or not candidate(history[-3][0],history[-2][0])):
+        results.append(event)
+    neutral = tangled(history)
+    if neutral and not tangled(history[:-1]):
+        results.append(neutral)
     return results
+
+
+def replay(frame):
+    """Causal daily setup events for backtests, with no position assumptions."""
+    from wave3_research import averages
+    daily = averages(frame)
+    history = []
+    for date, row in daily.iterrows():
+        history.append((tuple(row[f'e{k}'] for k in PERIODS), frame.at[date,'Close']))
+        history = history[-12:]
+        for event in detect(history):
+            yield dict(event, date=str(date.date()))
 
 
 def pair_motion(previous, current):
@@ -79,9 +125,9 @@ def scan_daily(frame, ticker, market, end):
     from wave3_research import averages
     if len(frame) < 22 or str(frame.index[-1].date()) >= end:
         return []
-    daily = averages(frame).tail(6)
+    daily = averages(frame).tail(12)
     history = [(tuple(float(row[f'e{k}']) for k in PERIODS), float(price))
-               for (_, row), price in zip(daily.iterrows(), frame.Close.tail(6))]
+               for (_, row), price in zip(daily.iterrows(), frame.Close.tail(12))]
     values, close = history[-1]
     motion = pair_motion(history[-2][0], values)
     position = price_position(close, values)
@@ -93,35 +139,21 @@ def scan_daily(frame, ticker, market, end):
 def notify_synods(data, sent, now, markets, deliver, save):
     if data['version'] != VERSION or data['timeframe'] != '1D':
         raise ValueError('incompatible daily snapshot')
-    events = data.get('ema_synods', [])
-    for n in (3, 2):
-        names = "EMA8/21 + SMA50" if n == 3 else "EMA8/21"
-        header = f'🔔 Σύνοδος {names} • Ημερήσιο\n'
-        batch = {}
-
-        def flush():
-            if batch:
-                deliver(header + '\n'.join(batch.values()))
-                sent.update(dict.fromkeys(batch, now.isoformat()))
-                save()
-                batch.clear()
-
-        previous = None
-        for r in sorted(events, key=lambda x: (x['bias'], x['market'], x['ticker'])):
-            if r['size'] != n or not current_bar('1D', r['date'], now):
-                continue
-            key = f"synod-{n}|{r['ticker']}|{r['date']}"
-            if key in sent or key in batch:
-                continue
-            if previous != r['bias']:
-                flush()
-            previous = r['bias']
-            line = (f"{r['ticker']} • {markets[r['market']]} • {r['date']} • "
-                    f"{r['gap']:.3f}% • κλίση EMA8/21 {r['bias']}")
-            if "motion" in r:
-                line += (f"\n8/21: {r['motion']} • Κλείσιμο {r['close']:.7g} "
-                         f"{r['position']}")
-            if len(('\n'.join(batch.values()) + line).encode('utf-16-le')) > 6800:
-                flush()
-            batch[key] = line
-        flush()
+    from telegram_groups import deliver_groups
+    entries = []
+    for r in data.get("ema_synods", []):
+        if r["size"] != 3 or not current_bar("1D", r["date"], now):
+            continue
+        neutral = r.get("variant") == "tangled"
+        prefix = "synod-tangled" if neutral else "synod-3"
+        key = f"{prefix}|{r['ticker']}|{r['date']}"
+        name = "Πλέξη" if neutral else "Σύνοδος"
+        title = f"{name} EMA8/21 + SMA50 • 1D • {r['bias']}"
+        line = f"{r['ticker']} • {markets[r['market']]} • {r['date']} • εύρος {r['gap']:.3f}%"
+        if neutral:
+            slopes = " / ".join(f"{x:+.3f}%" for x in r["slopes"])
+            line += f"\nΑλλαγές σειράς {r['flips']}/4 • κλίσεις 10 ημερών 8/21/50 {slopes}"
+        if "motion" in r:
+            line += f"\n8/21: {r['motion']} • Κλείσιμο {r['close']:.7g} {r['position']}"
+        entries.append((title,key,line))
+    deliver_groups(entries,sent,now,deliver,save)

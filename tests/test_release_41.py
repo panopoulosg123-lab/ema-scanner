@@ -65,5 +65,5 @@ class ReleaseManifest(unittest.TestCase):
                         for x in app.multiselect
                     )
                 )
-                self.assertEqual(len(app.number_input), 2)
+                self.assertEqual(len(app.number_input), 1)
             send.assert_not_called()

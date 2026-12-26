@@ -23,6 +23,9 @@ def section(data, tf):
             if daily and k in EXTRAS and "1W" in frames(k):
                 counts[k+" 1W"]
     if daily:
+        if enabled("synod"):
+            counts["synod_tangled"]
+            counts["EMA Synod Tangled · διάσπαση"]
         if enabled("structure_beta"):
             for name in BETA:
                 counts[name]
@@ -51,7 +54,9 @@ def section(data, tf):
     for row in supplemental(data):
         add(("ema_original" if daily else "ema_legacy_h4") if "Distance" in row else row["Strategy"], row)
     for row in data.get("ema_synods", []):
-        counts["synod"].add((row["ticker"],row["size"],row["date"]))
+        if row["size"] != 3:
+            continue
+        counts["synod_tangled" if row.get("variant")=="tangled" else "synod"].add((row["ticker"],row["size"],row["date"]))
     for row in data.get("squeeze_on", []):
         counts["squeeze_"+tf].add((row["ticker"],row["date"]))
     return {key:len(rows) for key,rows in counts.items()}

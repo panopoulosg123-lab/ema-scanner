@@ -79,7 +79,7 @@ def setups(data):
     for field, name in [("squeeze_on", "Squeeze"), ("ema_synods", "EMA Synod")]:
         for r in data.get(field, []):
             yield dict(
-                Strategy=name,
+                Strategy="EMA Synod Tangled" if r.get("variant")=="tangled" else name,
                 Ticker=r["ticker"],
                 Market=r["market"],
                 Date=r["date"],
@@ -87,6 +87,7 @@ def setups(data):
                 Bias=r.get("bias", "—"),
                 **({"EMA8/21": r["motion"], "Κλείσιμο": r["close"],
                     "Θέση κλεισίματος": r["position"]} if "motion" in r else {}),
+                **({"Κλίσεις 10ημ 8/21/50": " / ".join(f"{x:+.3f}%" for x in r["slopes"])} if "slopes" in r else {}),
                 Size=r.get("size"),
                 Gap=r.get("gap"),
                 Flips=r.get("flips"),

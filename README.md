@@ -31,6 +31,16 @@ The same official scanner now also checks four-hour bars via `.github/workflows/
 
 ### Telegram strategy coverage
 
-All 28 active extensions use Telegram. Seven Hook variants also run on H4. The daily route includes weekly signals, standalone classic MACD divergence, structure and FX rules, setup breaks and EMA proximity (MATCH up to 0.10%, NEAR up to 0.15%). Friday EMA profiles are eligible on Saturday UTC. Sunday weekly extensions are eligible on Monday. EMA Warning, EMA Confirmed, standalone 8/21 cross and Mixed remain retired.
+All 28 active extensions use Telegram. Seven Hook variants also run on H4. The daily route includes weekly signals, standalone classic MACD divergence, structure and FX rules, setup breaks and EMA MATCH up to 0.10%. Friday EMA profiles are eligible on Saturday UTC. Sunday weekly extensions are eligible on Monday. EMA Warning, EMA Confirmed, standalone 8/21 cross and Mixed remain retired.
 
 The daily job sends a single UTC-dated summary of the latest available snapshots, including zero counts. H4 uses the latest batch and cached Elliott candidates. Structure counts only age-zero observations. Individual feeds retain their own update times. A partial scan may undercount signals. Receipts persist per accepted chunk and are committed by the workflow. A crash before persistence or a lost Telegram acknowledgement can still cause repeat delivery.
+
+## Ημερήσιες σύνοδοι κινητών — triple-v2
+
+Το [έντυπο παραμέτρων](Emma%20Scanner/EMA-triple-v2-GR.pdf) αντικαθιστά τις προηγούμενες οδηγίες για συνόδους και απόσταση. Το EMA NEAR και η διπλή σύνοδος καταργήθηκαν. Το MATCH διατηρείται έως 0,10% του EMA21 σε 1D, Friday 1W και H4 UTC.
+
+Ο διακόπτης synod καλύπτει δύο ανεξάρτητες συνόδους EMA8, EMA21 και SMA50 στο ημερήσιο. Το εύρος στο τελευταίο κλείσιμο είναι έως 1% του μέσου όρου των δύο ακραίων κινητών. Η τιμή επιτρέπεται να διαπερνά τους κινητούς. Ο SMA200 εμφανίζεται ενημερωτικά.
+
+- Η κατευθυντική σύνοδος απαιτεί διατήρηση αυστηρής σειράς, προσέγγιση και των δύο EMA προς τον SMA50 και κοινή ανοδική ή καθοδική κλίση των EMA μεταξύ των δύο τελευταίων κλεισιμάτων.
+- Η πλέξη (NEUTRAL) απαιτεί τουλάχιστον δύο αλλαγές σειράς στα τελευταία πέντε κλεισίματα, με συμμετοχή και των τριών. Κάθε μετάβαση μετρά το πολύ μία φορά. Η ισότητα διατηρεί την τελευταία γνωστή σειρά μέσα στο παράθυρο. Για κάθε κινητό η απόλυτη τιμή του μέσου όρου των δέκα ημερήσιων ποσοστιαίων μεταβολών του είναι έως 0,10%. Αντίθετες μεταβολές μπορούν να αλληλοαναιρεθούν.
+- Κάθε παραλλαγή ειδοποιεί στην έναρξη του μοτίβου. Η πρώτη διάσπαση με κλείσιμο πάνω από το υψηλό ή κάτω από το χαμηλό του κεριού εντός πέντε συνεδριάσεων καταγράφεται χωριστά. Η συνάρτηση `ema_synod.replay(frame)` αναπαράγει τα αρχικά σήματα για ιστορικό έλεγχο χωρίς κανόνες συναλλαγών.

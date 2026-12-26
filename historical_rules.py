@@ -19,8 +19,8 @@ BETA = (
 FX = ("pullback", "breakout", "range")
 
 
-def proximity(distance, limit=0.10, warning=0.15):
-    return "MATCH" if distance <= limit else "NEAR" if distance <= warning else "OUT"
+def proximity(distance, limit=0.10):
+    return "MATCH" if distance <= limit else "OUT"
 
 
 def profile(c, tf):

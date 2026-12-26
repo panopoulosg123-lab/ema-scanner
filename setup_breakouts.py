@@ -24,11 +24,11 @@ def breakouts(f, ticker, market, tf):
         return results
     daily = tf == "1D" and enabled("synod")
     if daily:
-        d = averages(f).tail(11)
+        d = averages(f).tail(17)
         history = list(
             zip(
                 d[["e8", "e21", "e50", "e200"]].itertuples(index=False, name=None),
-                f.Close.tail(11),
+                f.Close.tail(17),
             )
         )
     for i in range(max(20, len(f) - 6), len(f) - 1):
@@ -39,9 +39,10 @@ def breakouts(f, ticker, market, tf):
         kinds = []
         if enabled("squeeze_" + tf) and _scan(f.iloc[: i + 1], ticker, market, date):
             kinds.append("Squeeze")
-        j = i - len(f) + 11
-        if daily and i >= 21 and detect(history[j - 5 : j + 1]):
-            kinds.append("EMA Synod")
+        j = i - len(f) + 17
+        if daily and i >= 21:
+            for event in detect(history[j - 11 : j + 1]):
+                kinds.append("EMA Synod Tangled" if event.get("variant")=="tangled" else "EMA Synod")
         for k in kinds:
             results.append(
                 dict(

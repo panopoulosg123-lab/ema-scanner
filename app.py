@@ -56,6 +56,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
+    st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v2-GR.pdf')
     st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
@@ -73,7 +74,7 @@ if review:
 else:
     data=load_snapshot(timeframe)
 if timeframe == '1D' and not review:
-    with st.expander('Ιστορικός έλεγχος · Σύνοδοι και Pullback · 25/12/2026'):
+    with st.expander('Αρχείο προηγούμενων κανόνων · Σύνοδοι και Pullback · 25/12/2026'):
         sample=json.loads((Path(__file__).parent/'releases/ma-2026-12-25.json').read_text())
         st.caption(f"Αποθηκευμένα ημερήσια δεδομένα Yahoo έως 25/12/2026 · {sample['checked']} από {sample['total']} προϊόντα με επαρκή στοιχεία. Χωριστά από την τελευταία σάρωση και τα φίλτρα της.")
         st.write('Σύνοδοι στο τελευταίο διαθέσιμο κλείσιμο ανά σύμβολο · απόσταση έως 1%')
@@ -93,22 +94,20 @@ else:
     st.caption(f"Τελευταία σάρωση: {data['updated_at']} · {data['successful']}/{data['total']} διαθέσιμα · {len(data['errors'])} εξαιρέσεις")
     if not review and age>(8 if timeframe=='H4' else 30):st.warning('Παλαιότερο στιγμιότυπο — έλεγξε την τελευταία ροή GitHub.')
     cats=st.multiselect('Αγορές',MARKETS,default=MARKETS)
-    side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT'])
+    side=st.selectbox('Κατεύθυνση',['ALL','LONG','SHORT','NEUTRAL'])
     only=st.checkbox('Μόνο ενεργά σήματα',value=True)
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
     symbols={r['Ticker']:r['Name'] for r in data['rows']}
     if 'profiles' in data:
-        with st.expander('EMA 8/21 · απόσταση MATCH / NEAR'):
-            st.caption('Απόσταση ως ποσοστό του EMA21. Το MATCH και το NEAR αλλάζουν μόνο την προβολή. Τα όρια είναι σε ποσοστιαίες μονάδες.')
+        with st.expander('EMA 8/21 · απόσταση MATCH'):
+            st.caption('Απόσταση ως ποσοστό του EMA21. Η αλλαγή ορίου επηρεάζει μόνο την προβολή. Τα όρια είναι σε ποσοστιαίες μονάδες.')
             st.caption('1D με ένα και τρία έτη ιστορικού, 1W με λήξη Παρασκευή.' if timeframe=='1D' else 'H4 UTC με τέσσερις πλήρεις ώρες. Η επίσημη σάρωση H4 ακολουθεί τις συνεδριάσεις.')
             left,right=st.columns(2)
             limit=left.number_input('Μέγιστη απόσταση (%)',0.,10.,0.10,0.01,format='%.2f')
-            warning=right.number_input('Όριο προειδοποίησης (%)',0.,10.,0.15,0.01,format='%.2f')
-            if warning<limit:st.warning('Το όριο NEAR είναι μικρότερο από το MATCH. Ισχύει μόνο το MATCH.')
-            choices=st.multiselect('Κατάσταση απόστασης',['MATCH','NEAR','OUT'],default=['MATCH','NEAR','OUT'])
-            profiles=[dict(r,Status=proximity(r['Distance'],limit,warning)) for r in visible(data['profiles'],cats,side,search,symbols)]
+            choices=st.multiselect('Κατάσταση απόστασης',['MATCH','OUT'],default=['MATCH','OUT'])
+            profiles=[dict(r,Status=proximity(r['Distance'],limit)) for r in visible(data['profiles'],cats,side,search,symbols)]
             selected_profiles=[r for r in profiles if r['Status'] in choices]
-            st.caption(f"Εντός ορίου {sum(r['Status']=='MATCH' for r in profiles)} · Πλησιάζουν {sum(r['Status']=='NEAR' for r in profiles)} · Στην επιλογή {len(selected_profiles)}")
+            st.caption(f"Εντός ορίου {sum(r['Status']=='MATCH' for r in profiles)} · Στην επιλογή {len(selected_profiles)}")
             if selected_profiles:
                 table=pd.DataFrame(selected_profiles).sort_values('Distance')
                 if not review:
@@ -142,12 +141,12 @@ else:
         st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
         if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     st.subheader('Squeeze και σύνοδοι EMA' if timeframe=='1D' else 'Squeeze H4')
-    st.caption('Η κλίση των EMA δίνει κατεύθυνση στη σύνοδο. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
+    st.caption('Η πλέξη EMA8, EMA21 και SMA50 είναι ουδέτερη (NEUTRAL). Η κατευθυντική σύνοδος ακολουθεί την κλίση των EMA. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
     hits=visible(setups(data),cats,side,search,symbols)
     if not review:
-        if timeframe=='1D' and data.get('synod_rules')!='ema8-21-sma50-v1':
+        if timeframe=='1D' and data.get('synod_rules')!='triple-v2':
             hits=[r for r in hits if not r['Strategy'].startswith('EMA Synod')]
-            st.info('Σύνοδοι EMA8/21 και EMA8/21/SMA50 · αναμονή πρώτης σάρωσης με τους νέους κανόνες.')
+            st.info('Τριπλές σύνοδοι EMA8/21/SMA50 · αναμονή πρώτης σάρωσης με τους νέους κανόνες.')
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
