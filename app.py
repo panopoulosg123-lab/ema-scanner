@@ -72,6 +72,17 @@ if review:
     data=archived('latest_h4.json' if timeframe=='H4' else 'latest.json')
 else:
     data=load_snapshot(timeframe)
+if timeframe == '1D' and not review:
+    with st.expander('Ιστορικός έλεγχος · Σύνοδοι και Pullback · 25/12/2026'):
+        sample=json.loads((Path(__file__).parent/'releases/ma-2026-12-25.json').read_text())
+        st.caption(f"Αποθηκευμένα ημερήσια δεδομένα Yahoo έως 25/12/2026 · {sample['checked']} από {sample['total']} προϊόντα με επαρκή στοιχεία. Χωριστά από την τελευταία σάρωση και τα φίλτρα της.")
+        st.write('Σύνοδοι στο τελευταίο διαθέσιμο κλείσιμο ανά σύμβολο · απόσταση έως 1%')
+        for size,title in [(2,'EMA8 / EMA21'),(3,'EMA8 / EMA21 / SMA50')]:
+            group=[r for r in setups(sample) if r['Size']==size]
+            st.caption(f'{title} · {len(group)} σήματα')
+            st.dataframe(pd.DataFrame(group).drop(columns=['Flips','Bias']),hide_index=True)
+        st.write('Pullback στα τελευταία 20 κλεισίματα · Age 0 για το τελευταίο κερί')
+        st.dataframe(pd.DataFrame(sample['pullbacks']),hide_index=True)
 if data is None:st.info('Αναμένεται η πρώτη επιτυχής επίσημη σάρωση. Δεν εμφανίζονται παλαιά σήματα.')
 else:
     if data['version']!=VERSION:
@@ -134,11 +145,13 @@ else:
     st.caption('Η κλίση των EMA δίνει κατεύθυνση στη σύνοδο. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
     hits=visible(setups(data),cats,side,search,symbols)
     if not review:
-        hits=[r for r in hits if r.get("Size") not in (0,4)]
+        if timeframe=='1D' and data.get('synod_rules')!='ema8-21-sma50-v1':
+            hits=[r for r in hits if not r['Strategy'].startswith('EMA Synod')]
+            st.info('Σύνοδοι EMA8/21 και EMA8/21/SMA50 · αναμονή πρώτης σάρωσης με τους νέους κανόνες.')
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
-    if 'extensions' in data:
+    if 'extensions' in data or not review:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
         if data.get('extension_errors'):
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
@@ -148,6 +161,18 @@ else:
             rows=[r for r in rows if r["Strategy"] not in ("ema_warning","ema_confirmed")]
         options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})
         if options:
+            if not review:
+                st.caption('Σήματα ανά στρατηγική μετά τα φίλτρα αγοράς, κατεύθυνσης και συμβόλου. Το 1D περιλαμβάνει και εβδομαδιαίες ενδείξεις.')
+                summary=[]
+                for key in options:
+                    found=[r for r in rows if r['Strategy']==key]
+                    checked='extensions' in data and data.get('settings',{}).get(key) in ('dashboard','telegram')
+                    status='Αναμονή σάρωσης' if not checked else 'Μερικός έλεγχος' if data.get('extension_errors') or data.get('errors') else 'Ελέγχθηκε'
+                    summary.append({'Στρατηγική':key,'Πλαίσιο':frames(key).removesuffix(' / H4') if timeframe=='1D' else 'H4',
+                                    'LONG':sum(r['Direction']=='LONG' for r in found) if checked else None,
+                                    'SHORT':sum(r['Direction']=='SHORT' for r in found) if checked else None,
+                                    'Κατάσταση':status})
+                st.dataframe(pd.DataFrame(summary),hide_index=True)
             selected=st.multiselect('Προβολή στρατηγικών',options,default=options)
             table=pd.DataFrame([r for r in rows if r['Strategy'] in selected])
             if table.empty:st.caption('Κανένα σήμα για την επιλογή.')
