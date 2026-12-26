@@ -56,7 +56,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
-    st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v2-GR.pdf')
+    st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v3-GR.pdf')
     st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
@@ -141,10 +141,10 @@ else:
         st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
         if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     st.subheader('Squeeze και σύνοδοι EMA' if timeframe=='1D' else 'Squeeze H4')
-    st.caption('Η πλέξη EMA8, EMA21 και SMA50 είναι ουδέτερη (NEUTRAL). Η κατευθυντική σύνοδος ακολουθεί την κλίση των EMA. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
+    st.caption('Η πλέξη EMA8, EMA21 και SMA50 είναι ουδέτερη (NEUTRAL). Η κατεύθυνση ακολουθεί τον SMA50. LONG με πτωτικούς EMA από πάνω, SHORT με ανοδικούς EMA από κάτω. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
     hits=visible(setups(data),cats,side,search,symbols)
     if not review:
-        if timeframe=='1D' and data.get('synod_rules')!='triple-v2':
+        if timeframe=='1D' and data.get('synod_rules')!='triple-v3':
             hits=[r for r in hits if not r['Strategy'].startswith('EMA Synod')]
             st.info('Τριπλές σύνοδοι EMA8/21/SMA50 · αναμονή πρώτης σάρωσης με τους νέους κανόνες.')
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)

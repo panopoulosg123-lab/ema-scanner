@@ -17,13 +17,18 @@ class SynodTests(unittest.TestCase):
         old = (97,99,101,110)
         new = (99.5,100,100.3,90)
         self.assertEqual(signals(old,new), [3])
+        self.assertEqual(signals((97,99,100.2),new), [])  # SMA rises
+        self.assertEqual(signals((97,99,100.3),new), [])  # flat SMA
+        self.assertEqual(signals((98.8,99,101),new), [])  # widening EMAs
+        self.assertEqual(signals((99.5,99.8,101),new), [])  # flat EMA8
+        self.assertEqual(signals((97,99,95),(99.5,100,99.4)), [])  # wrong side
         self.assertEqual(signals(old,new,(99.7,100.1,100.2,90)), [])
         for close in (30, 99.8, 200):
             events = detect([(old,200),(new,close)])
-            self.assertEqual([r['bias'] for r in events], ['LONG'])
+            self.assertEqual([r['bias'] for r in events], ['SHORT'])
         mirror = lambda row: tuple(200-x for x in row)
         self.assertEqual([r['bias'] for r in detect([(mirror(old),80),(mirror(new),150)])],
-                         ['SHORT'])
+                         ['LONG'])
         self.assertEqual(signals(old,(100.1,100,100.3,90)), [])
         self.assertEqual(signals(old,(100,100,100.3,90)), [])
         self.assertEqual(signals(old,(99.5,100,99.8,90)), [])
@@ -82,7 +87,7 @@ class SynodTests(unittest.TestCase):
         from ema_synod import scan_daily
         from scanner_catalog import setups
         import pandas as pd
-        f = pd.DataFrame({'Close':[100.]*200+[94.,100.],'High':101.,'Low':89.},
+        f = pd.DataFrame({'Close':[100.]*151+[101.]+[100.]*48+[94.,100.],'High':101.,'Low':89.},
                          index=pd.date_range(end='2026-12-18',periods=202))
         rows = scan_daily(f,'ABC','US','2026-12-19')
         self.assertEqual(rows[0]['motion'],'Ανοδική σύγκλιση')

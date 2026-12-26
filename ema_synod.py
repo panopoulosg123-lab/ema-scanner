@@ -19,14 +19,16 @@ def candidate(prev, values):
         for j in range(i):
             if (old[i] - old[j]) * (new[i] - new[j]) <= 0:
                 return None
-    # Both EMA slopes must agree. SMA50 is a reference, not a directional filter.
-    if (new[0] - old[0]) * (new[1] - old[1]) <= 0:
+    # The SMA sets the direction. Both EMAs approach from the opposite side.
+    direction = new[2] - old[2]
+    if direction == 0 or abs(new[0]-new[1]) >= abs(old[0]-old[1]):
         return None
-    if any(abs(new[i] - new[-1]) >= abs(old[i] - old[-1]) for i in range(n-1)):
-        return None
+    for i in (0,1):
+        if direction * (new[i]-new[2]) <= 0 or direction * (new[i]-old[i]) >= 0:
+            return None
     gap = 200 * (max(new) - min(new)) / (max(new) + min(new))
     if gap <= MAX_GAP_PERCENT:
-        return dict(size=n, gap=gap, bias="LONG" if new[0] > old[0] else "SHORT")
+        return dict(size=n, gap=gap, bias="LONG" if direction > 0 else "SHORT")
 
 
 def tangled(history):
@@ -153,6 +155,8 @@ def notify_synods(data, sent, now, markets, deliver, save):
         if neutral:
             slopes = " / ".join(f"{x:+.3f}%" for x in r["slopes"])
             line += f"\nΑλλαγές σειράς {r['flips']}/4 • κλίσεις 10 ημερών 8/21/50 {slopes}"
+        else:
+            line += "\nEMA8/21 ↓ προς SMA50 ↑" if r["bias"]=="LONG" else "\nEMA8/21 ↑ προς SMA50 ↓"
         if "motion" in r:
             line += f"\n8/21: {r['motion']} • Κλείσιμο {r['close']:.7g} {r['position']}"
         entries.append((title,key,line))
