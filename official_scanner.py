@@ -15,6 +15,7 @@ from setup_breakouts import breakouts
 from extra_signals import extensions
 from daily_squeeze import scan_squeeze
 from ema_synod import scan_daily
+from accumulation import replay as accumulation_replay
 from opportunity_hook import opportunities
 from v3_signals import daily_classic
 import signal_history as tracking
@@ -94,6 +95,7 @@ def scan_shard(index, count):
                 pass
     profiles=[];legacy_hits=[];legacy_errors=[];setup_hits=[];extra=[];extra_errors=[]
     squeezes=[]
+    accumulations=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
     for j,item in enumerate(items,1):
@@ -116,6 +118,12 @@ def scan_shard(index, count):
                         squeezes.append(squeeze)
             except Exception as exc:
                 print('SQUEEZE_DATA_ERROR',t,type(exc).__name__,flush=True)
+            try:
+                closed = f.loc[f.index < pd.Timestamp(end)]
+                if not closed.empty and (pd.Timestamp(end)-closed.index[-1]).days <= 4:
+                    accumulations.extend(accumulation_replay(closed,t,market,latest=True))
+            except Exception as exc:
+                extra_errors.append(dict(ticker=t,reason="accumulation "+type(exc).__name__))
             try:
                 if enabled("synod"):synods.extend(scan_daily(f,t,market,end))
             except Exception as exc:
@@ -154,7 +162,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'profiles':profiles,'legacy_hits':legacy_hits,'legacy_errors':legacy_errors,'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'profiles':profiles,'legacy_hits':legacy_hits,'legacy_errors':legacy_errors,'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'accumulations':accumulations,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -185,6 +193,7 @@ def merge(count):
     result['opportunities']=[r for r in result['opportunities'] if enabled('hook_'+r['Timeframe'])]
     result['squeeze_on'] = [r for p in parts for r in p['squeeze_on']]
     print('SQUEEZE_ON',len(result['squeeze_on']),flush=True)
+    result['accumulations'] = [r for p in parts for r in p['accumulations']]
     result['synod_rules'] = 'triple-v3'
     result['ema_synods'] = [r for p in parts for r in p['ema_synods']]
     print('EMA_SYNODS',len(result['ema_synods']),flush=True)

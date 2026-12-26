@@ -9,6 +9,7 @@ from security_engine import SecurityEngine
 
 from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
 from strategy_settings import SETTINGS, EXTRAS, enabled
+from accumulation import LABELS as ACCUMULATIONS
 from historical_rules import proximity, BETA, FX
 from scanner_catalog import FEEDS,catalog,visible,setups,frames
 from v3_signals import LABELS
@@ -56,6 +57,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
+    st.link_button('Συσσωρεύσεις 1.8 και 1.9 · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Accumulation-18-19-GR.pdf')
     st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v3-GR.pdf')
     st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
 guard=security_engine()
@@ -140,6 +142,20 @@ else:
         hits=visible(snap['rows'],cats,side,search,symbols)
         st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
         if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
+    if timeframe=="1D" and not review:
+        st.subheader("Συσσωρεύσεις 1.8 και 1.9")
+        st.caption("Εύρος έως 0,50% · απόλυτη μέση ημερήσια μεταβολή έως 0,10% σε 10 συνεδριάσεις. Στην 1.9 ο SMA50 φιλτράρει την κατεύθυνση.")
+        if "accumulations" not in data:
+            st.info("Αναμονή νέας σάρωσης για τις συσσωρεύσεις.")
+        else:
+            acc=visible(data["accumulations"],cats,side,search,symbols)
+            for key,label in ACCUMULATIONS.items():
+                group=[r for r in acc if r["Strategy"]==key]
+                st.write(f"{label} · {len(group)}")
+                if group:
+                    table=pd.DataFrame(group).drop(columns="Strategy")
+                    st.dataframe(table,hide_index=True)
+                    st.download_button("CSV "+label,table.to_csv(index=False).encode("utf-8-sig"),key+".csv")
     st.subheader('Squeeze και σύνοδοι EMA' if timeframe=='1D' else 'Squeeze H4')
     st.caption('Η πλέξη EMA8, EMA21 και SMA50 είναι ουδέτερη (NEUTRAL). Η κατεύθυνση ακολουθεί τον SMA50. LONG με πτωτικούς EMA από πάνω, SHORT με ανοδικούς EMA από κάτω. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
     hits=visible(setups(data),cats,side,search,symbols)

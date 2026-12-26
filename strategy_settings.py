@@ -45,6 +45,8 @@ CORE = {
     "fractal",
     "ema3",
     "synod",
+    "accumulation_18",
+    "accumulation_19",
     "squeeze_1D",
     "squeeze_H4",
     "structure",

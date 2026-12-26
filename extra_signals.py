@@ -156,6 +156,10 @@ def h4_extensions(frame, ticker, market):
 
 def supplemental(data):
     from historical_rules import proximity
+    if data.get("timeframe") == "1D":
+        for row in data.get("accumulations", []):
+            if enabled(row["Strategy"]):
+                yield row
     for r in data.get("legacy_hits", []):
         key = "forex_tests" if r["Strategy"].startswith("FX ") else "structure_beta"
         if enabled(key):
@@ -175,6 +179,7 @@ def supplemental(data):
 
 def notify_extensions(data, sent, now, deliver, save):
     from telegram_groups import deliver_groups
+    from accumulation import LABELS
     entries = []
     for r in data.get("extensions", []):
         key = r["Strategy"]
@@ -199,6 +204,10 @@ def notify_extensions(data, sent, now, deliver, save):
         name, side = r["Strategy"], r["Direction"]
         receipt = "|".join(["setup", name, r["Ticker"], tf, side, stamp])
         detail = f" • {r['Distance']:.3f}%" if "Distance" in r else ""
+        if name in LABELS:
+            name = LABELS[name]
+            detail = (f" • κλείσιμο {r['Close']:.7g} • εύρος {r['Gap']:.3f}%"
+                      f" • EMA8/21 {r['EMA8']:.7g}/{r['EMA21']:.7g} • SMA50 {r['SMA50']:.7g}")
         if "Setup" in r:
             detail += " • αρχικό κερί " + r["Setup"]
         entries.append((f"{name} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + detail))

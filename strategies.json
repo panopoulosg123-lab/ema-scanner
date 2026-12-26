@@ -34,6 +34,8 @@
   "bearish_pullback": true,
   "swing": true,
   "synod": true,
+  "accumulation_18": true,
+  "accumulation_19": true,
   "breakout_hook_ma": "telegram",
   "ema_breakout": "telegram",
   "ema_confirmed": "off",
