@@ -106,3 +106,11 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 [Κανόνες](releases/degree.md) · [PDF με διάγραμμα PEP και αποτελέσματα](Emma%20Scanner/EMA-Wave-Degree-GR.pdf) · [Σήματα πενταετίας](releases/degree-5y/events.csv) · [Κάλυψη](releases/degree-5y/coverage.csv) · [Μέσοι όροι](releases/degree-5y/summary.csv) · [Διάμεσοι](releases/degree-5y/medians.csv)
 
 Για αναπαραγωγή με προσαρμοσμένα ημερήσια OHLC χρησιμοποίησε `python wave3_study.py CACHE_DIR OUTPUT_DIR --degree`. Με `--pilot` ελέγχονται 20 μετοχές μαζί με την περίοδο αναφοράς PEP. Τα σήματα `degree_3_start`, `degree_3_of_3`, `degree_5_start` και `degree_5_exhaustion` είναι ανεξάρτητα από την 2.4. Η εξάντληση αναφέρεται με την κατεύθυνση της πιθανής αναστροφής.
+
+### 2.5 • Αυτόνομο MACD Hook στο ημερήσιο
+
+[Κανόνες](releases/hook25.md) · [PDF και διάγραμμα Intel](Emma%20Scanner/EMA-Hook-25-GR.pdf) · [Έλεγχος PNW και INTC](releases/hook25-check.csv) · [Πενταετής έλεγχος](releases/hook25-5y.csv)
+
+Οι ενδείξεις `macd25_approach`, `macd25_hook`, `macd25_breakout` αντικαθιστούν την παλαιότερη συνδυαστική 2.5. Η διαφωνία και οι κινητοί καταγράφονται προαιρετικά. Η μελέτη 25/12/2021–24/12/2026 χρησιμοποιεί προσαρμοσμένα OHLC, είσοδο στο επόμενο άνοιγμα, έξοδο στο κλείσιμο 5/10/20/60 συνεδριάσεων και κόστος 0,20%. Οι διάμεσοι είναι δεκαδικές αποδόσεις ανά ένδειξη με διαθέσιμη έκβαση. Τα σήματα επικαλύπτονται και δεν αποτελούν προσομοίωση χαρτοφυλακίου.
+
+Αναπαραγωγή με `python hook25_study.py CACHE_DIR OUTPUT.csv` και αρχεία SYMBOL.csv με ημερομηνίες YYYY-MM-DD. Για 6 από τα 1.669 σύμβολα έλειπε αρχείο. Η διάρκεια του ιστορικού διαφέρει ανά σύμβολο.
