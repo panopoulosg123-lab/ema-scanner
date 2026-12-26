@@ -3,10 +3,10 @@ import numpy as np
 import pandas as pd
 from macd_mtf import macd
 
-PULLBACKS = ("bullish_pullback", "bearish_pullback")
+CONTINUATIONS = ("bullish_continuation", "bearish_continuation")
 
 
-NAMES = dict(zip(PULLBACKS, ("Bullish Continuation", "Bearish Continuation")))
+NAMES = dict(zip(CONTINUATIONS, ("Bullish Continuation", "Bearish Continuation")))
 
 
 def indicators(f):
@@ -26,10 +26,10 @@ def indicators(f):
 CONFIRM_BARS = 3
 
 
-def pullbacks(f, d):
+def continuations(f, d):
     """Replay the first confirmed continuation of each ordered daily retracement."""
     events = []
-    for sign, key in zip((1, -1), PULLBACKS):
+    for sign, key in zip((1, -1), CONTINUATIONS):
         edge = (f.Low if sign == 1 else f.High).to_numpy()
         gap = sign * (d.EMA8 - d.EMA21)
         ordered = ((gap > 0) & (sign * (d.EMA21 - d.SMA50) > 0)).to_numpy()
@@ -85,7 +85,7 @@ def assessment(f, d, event, i):
     for ma in ("SMA50", "SMA200"):
         if i >= (49 if ma == "SMA50" else 199) and sign * (row.Close - row[ma]) < 0:
             reasons.append("αντίθετη τιμή ως προς " + ma)
-    continuation = event.get("strategy") in PULLBACKS
+    continuation = event.get("strategy") in CONTINUATIONS
     if continuation:
         if sign * (row.EMA8 - row.EMA21) == 0 or sign * (row.EMA21 - row.SMA50) <= 0:
             reasons.append("αλλαγή σειράς κινητών")

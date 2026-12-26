@@ -76,7 +76,7 @@ def report(data, sent, now, deliver, save, folder=Path("data")):
     if key in sent:
         return
     lines = [f"📊 Ημερήσια αναφορά • {day} UTC",
-             "Σήματα τελευταίας σάρωσης ανά ροή. H4 ανά παρτίδα. Pullback και δομή μόνο στο τελευταίο κερί."]
+             "Σήματα τελευταίας σάρωσης ανά ροή. H4 ανά παρτίδα. Continuation και δομή μόνο στο τελευταίο κερί."]
     for name in ("1D", "H4", *FEEDS):
         if name == "1D":
             snap = data

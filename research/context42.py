@@ -1,5 +1,5 @@
 """Run from repository with PYTHONPATH=. and adjusted Yahoo CSV folder argument."""
-from daily_context import indicators, pullbacks, assessment
+from daily_context import indicators, continuations, assessment
 from structure_reversal import reversals
 from multiprocessing import Pool
 from pathlib import Path
@@ -16,7 +16,7 @@ def replay(t):
         return None
     d = indicators(f)
     rows = []
-    for e in reversals(f) + pullbacks(f,d):
+    for e in reversals(f) + continuations(f,d):
         if e['date'][:10]<'2021-12-25':
             continue
         i = f.index.get_loc(pd.Timestamp(e['date']))

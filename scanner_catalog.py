@@ -5,7 +5,7 @@ import json
 from strategy_settings import SETTINGS, CHAMPIONS, EXTRAS, enabled
 
 FEEDS = {
-    "structure": ("structure", "bullish_pullback", "bearish_pullback"),
+    "structure": ("structure", "bullish_continuation", "bearish_continuation"),
     "divergence": ("divergence",),
     "mtf": ("mtf", "mtf_beta"),
 }

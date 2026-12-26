@@ -5,15 +5,15 @@ import pandas as pd
 from scanner_catalog import observation, publish
 import yfinance as yf
 from structure_reversal import reversals
-from daily_context import indicators, pullbacks, assessment, message, PULLBACKS, NAMES
+from daily_context import indicators, continuations, assessment, message, CONTINUATIONS, NAMES
 from strategy_settings import enabled
 
 
 def recent(f):
     d = indicators(f)
     events = reversals(f) if enabled("structure") else []
-    if any(enabled(k) for k in PULLBACKS):
-        events.extend(e for e in pullbacks(f, d) if enabled(e["strategy"]))
+    if any(enabled(k) for k in CONTINUATIONS):
+        events.extend(e for e in continuations(f, d) if enabled(e["strategy"]))
     for e in events:
         start = f.index.get_loc(pd.Timestamp(e["date"]))
         if len(f) - start > 20:
@@ -53,7 +53,9 @@ def notify_daily_structure(sent, now, send, save):
             if ctx["Age"]:
                 continue
             key = "|".join((strategy+"-1D", symbol, event["direction"], event["stage"], event["date"]))
-            if key in sent:
+            # Older receipts keep their original identifiers during migration.
+            previous = key.replace("_continuation-1D|", "_pullback-1D|", 1)
+            if key in sent or previous in sent:
                 continue
             entries.append((NAMES.get(strategy,strategy)+" • 1D • "+event["direction"],key,message(symbol,event,ctx)))
     deliver_groups(entries,sent,now,send,save)

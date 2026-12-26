@@ -138,14 +138,14 @@ else:
         title=' / '.join(CONTINUATIONS.get(k,k) for k in keys)
         if feed == 'structure' and not review:
             st.caption('1D · Τελευταία 20 κλεισίματα. Age 0 = νέο σήμα. ACTIVE σε ισχύ · CONFLICT αντίθετες ενδείξεις · INVALIDATED υπέρβαση ορίου σε κλείσιμο. Το Stage διατηρείται ως ιστορικό.')
-            st.caption('Level = διάσπαση ή EMA21 κατά το pullback. Close = κλείσιμο AsOf. MACD 12/26 σε προσαρμοσμένες τιμές, με Signal EMA9 και συγκριτικά SMA9.')
+            st.caption('Level = διάσπαση ή EMA21 κατά το Continuation. Close = κλείσιμο AsOf. MACD 12/26 σε προσαρμοσμένες τιμές, με Signal EMA9 και συγκριτικά SMA9.')
         if not snap:
             st.caption(title+' · αναμονή πρώτης δημοσίευσης')
             continue
         hits=visible(snap['rows'],cats,side,search,symbols)
         if feed=="structure" and not review:
             st.caption("Continuation 1D · αυστηρή σειρά EMA8/EMA21/SMA50 σε όλη τη διόρθωση. Η τιμή επιτρέπεται να διαπεράσει τον SMA50.")
-            hits=[r for r in hits if r["Strategy"] not in CONTINUATIONS or "CorrectionStart" in r]
+            hits=[r for r in hits if r["Strategy"]=="structure" or (r["Strategy"] in CONTINUATIONS and "CorrectionStart" in r)]
             hits=[dict(r,Strategy=CONTINUATIONS.get(r["Strategy"],r["Strategy"])) for r in hits]
             if hits:
                 st.download_button("CSV δομής και Continuation",pd.DataFrame(hits).to_csv(index=False).encode("utf-8-sig"),"continuation.csv")

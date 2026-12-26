@@ -28,6 +28,7 @@ jobs:
       - run: python -m unittest discover -s tests -p test_scanner_v4.py
       - run: python -m unittest discover -s tests -p test_telegram_groups.py
       - run: python -m unittest discover -s tests -p test_historical_rules.py
+      - run: python -m unittest discover -s tests -p test_daily_context.py
   scan:
     needs: check
     if: github.event_name != 'push'
