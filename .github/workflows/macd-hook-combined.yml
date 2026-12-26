@@ -26,7 +26,7 @@ jobs:
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance 'exchange-calendars>=4.10,<5'
       - run: python macd_hook_combined.py selftest
       - run: python -u macd_hook_combined.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: combined-hook-${{ matrix.shard }}
           path: hook_combined_parts/
@@ -48,7 +48,7 @@ jobs:
           merge-multiple: true
           path: hook_combined_parts
       - run: python -u macd_hook_combined.py merge
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: combined-hook-results
           path: hook_combined_results/

@@ -86,7 +86,7 @@ jobs:
           if rows: pd.DataFrame(rows).to_csv(OUT/f'events{k}.csv',index=False)
           print('Coverage',len(universe),sum(x['status']=='ok' for x in coverage),len(rows))
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: sample-${{ matrix.part }}
           path: backtest_structure/*.csv
@@ -123,7 +123,7 @@ jobs:
            print(s.round(6).to_csv())
            s.to_csv(p/('summary_'+keys[-1]+'.csv'))
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Daily-Reversal-5Y
           path: results/
