@@ -100,3 +100,9 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 [Κανόνες](releases/wave3-daily.md) · [PDF](Emma%20Scanner/EMA-Wave3-Daily-GR.pdf) · [20 γραφήματα](releases/wave3-pilot.pdf) · [Πενταετία](releases/wave3-5y/summary.csv)
 
 Οι τρεις ειδοποιήσεις είναι οι `wave3_early`, `wave3_breakout`, `wave3_confirmed`. Στα διαγράμματα η πορτοκαλί τελεία δείχνει τη διάσπαση. Πράσινο EMA8, μπλε EMA21, κόκκινο SMA50. Για επανάληψη με προσαρμοσμένα ημερήσια OHLC σε CSV ανά σύμβολο εκτέλεσε `python wave3_study.py CACHE_DIR OUTPUT_DIR`. Το `--pilot` περιλαμβάνει επιπλέον το παράδειγμα PEP του 2019.
+
+### Wave Degree • πολυχρονικές ενδείξεις στο ημερήσιο κλείσιμο
+
+[Κανόνες](releases/degree.md) · [PDF με διάγραμμα PEP και αποτελέσματα](Emma%20Scanner/EMA-Wave-Degree-GR.pdf) · [Σήματα πενταετίας](releases/degree-5y/events.csv) · [Κάλυψη](releases/degree-5y/coverage.csv) · [Μέσοι όροι](releases/degree-5y/summary.csv) · [Διάμεσοι](releases/degree-5y/medians.csv)
+
+Για αναπαραγωγή με προσαρμοσμένα ημερήσια OHLC χρησιμοποίησε `python wave3_study.py CACHE_DIR OUTPUT_DIR --degree`. Με `--pilot` ελέγχονται 20 μετοχές μαζί με την περίοδο αναφοράς PEP. Τα σήματα `degree_3_start`, `degree_3_of_3`, `degree_5_start` και `degree_5_exhaustion` είναι ανεξάρτητα από την 2.4. Η εξάντληση αναφέρεται με την κατεύθυνση της πιθανής αναστροφής.

@@ -41,6 +41,8 @@ def run(cache, out, pilot, degree=False):
     df.to_csv(out/'events.csv', index=False)
     summary = df.groupby(['strategy','side'])[['5','10','20','60']].agg(['count','mean'])
     summary.to_csv(out/'summary.csv')
+    if degree:
+        df.groupby(["strategy","side"])[["5","10","20","60"]].median().to_csv(out/"medians.csv")
     print(len(symbols),len(rows),summary.to_string())
 
 
