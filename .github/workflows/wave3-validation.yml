@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pandas numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wave3-research-results
           run-id: 48643879817
