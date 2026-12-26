@@ -22,10 +22,11 @@ class Profiles(unittest.TestCase):
         )
         self.assertEqual(hr.proximity(0.5, 0.4, 0.6), "NEAR")
 
-    def test_cross_both_sides(self):
+    def test_direction_without_standalone_cross(self):
         for last, sign in [(101, "LONG"), (99, "SHORT")]:
             row = hr.profile(pd.Series([100.0] * 49 + [last]), "1D · 1y")
-            self.assertEqual(row["Cross"], sign)
+            self.assertNotIn("Cross", row)
+            self.assertEqual(row["Direction"], sign)
             self.assertAlmostEqual(
                 row["Distance"], abs(row["EMA8"] / row["EMA21"] - 1) * 100
             )

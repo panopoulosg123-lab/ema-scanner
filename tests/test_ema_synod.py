@@ -14,26 +14,44 @@ def signals(*rows):
 
 class SynodTests(unittest.TestCase):
     def test_entries(self):
-        pair = (101, 100, 95, 90)
-        triple = (101, 100, 100.1, 90)
-        self.assertEqual(signals(far, pair), [2])
-        self.assertEqual(signals(pair, triple), [3])
-        self.assertEqual(signals(triple, a), [4])
-        self.assertEqual(signals(far, a), [2,3,4])
-        self.assertEqual(signals(a,a), [])
-        self.assertEqual(signals(far,(99,100,120,125)), [2])
+        old = (97,99,101,110)
+        new = (99.5,100,100.3,90)
+        self.assertEqual(signals(old,new), [2,3])
+        self.assertEqual(signals(old,new,(99.7,100.1,100.2,90)), [])
+        for close in (30, 99.8, 200):
+            events = detect([(old,200),(new,close)])
+            self.assertEqual([r['bias'] for r in events], ['LONG','LONG'])
+        mirror = lambda row: tuple(200-x for x in row)
+        self.assertEqual([r['bias'] for r in detect([(mirror(old),80),(mirror(new),150)])],
+                         ['SHORT','SHORT'])
+        self.assertEqual(signals(old,(100.1,100,100.3,90)), [])
+        self.assertEqual(signals(old,(100,100,100.3,90)), [])
+        self.assertEqual(signals(old,(99.5,100,99.8,90)), [2])
+        self.assertEqual(signals(old,(99.5,100,105,90)), [2])
+        self.assertEqual(signals(old,(98.3,98.8,99,90)), [])
+        self.assertEqual(signals(old,(98,100,100.3,90)), [])
+
+    def test_sma(self):
+        import pandas as pd
+        from daily_context import indicators
+        from wave3_research import averages
+        f = pd.DataFrame(dict(Close=[100.]*200+[200.],High=201.,Low=90.))
+        for n, expected in [(50,102.), (200,100.5)]:
+            for series in (averages(f)[f'e{n}'], indicators(f)[f'SMA{n}']):
+                self.assertTrue(series.iloc[:n-1].isna().all())
+                self.assertEqual(series.iloc[-1], expected)
 
     def test_mixed(self):
         self.assertEqual(signals(a,b,a,b,a), [])
         self.assertEqual(signals(a,c), [])
-        self.assertEqual(signals(a,b,c), [0])
+        self.assertEqual(signals(a,b,c), [])
         self.assertEqual(signals(a,b,c,a), [])
         self.assertEqual(signals(a,b,b,b,b,c), [])
-        self.assertEqual(signals(a,b,b,b,c), [0])
+        self.assertEqual(signals(a,b,b,b,c), [])
 
     def test_delivery(self):
         rows = [dict(size=n,ticker='ABC',market='US',date='2026-12-18',
-                     gap=.5,bias='Μικτή',flips=2 if not n else 0) for n in (0,2,3,4)]
+                     gap=.5,bias='LONG',flips=2 if not n else 0) for n in (0,2,3,4)]
         data = dict(version=VERSION,timeframe='1D',ema_synods=rows)
         sent = {}
         messages = []
@@ -47,9 +65,9 @@ class SynodTests(unittest.TestCase):
         self.assertFalse(sent)
         run(19,messages.append)
         run(19,messages.append)
-        self.assertEqual(len(messages),4)
-        self.assertIn('Μικτή',messages[0])
-        self.assertEqual(len(sent),4)
+        self.assertEqual(len(messages),2)
+        self.assertFalse(any(k.startswith('synod-0') for k in sent))
+        self.assertEqual(len(sent),2)
 
     def test_motion_and_price(self):
         from ema_synod import pair_motion, price_position
@@ -58,7 +76,7 @@ class SynodTests(unittest.TestCase):
                                  (1,0,"Ταύτιση"),(1,2,"Απομάκρυνση"),(1,1,"Σταθερή απόσταση")]:
             self.assertEqual(pair_motion((10+old,10),(10+new,10)),expected)
         self.assertEqual(price_position(10,[9,10,11,float('nan')]),
-                         'πάνω από EMA8 · κάτω από EMA50 · ίσο με EMA21')
+                         'πάνω από EMA8 · κάτω από SMA50 · ίσο με EMA21')
 
     def test_context_delivery(self):
         from ema_synod import scan_daily
@@ -74,4 +92,4 @@ class SynodTests(unittest.TestCase):
         notify_synods(data,{},datetime(2026,12,19,tzinfo=timezone.utc),
                       {'US':'US'},messages.append,lambda:None)
         self.assertIn('8/21: Ανοδική σύγκλιση',messages[0])
-        self.assertIn('Κλείσιμο 100 πάνω από EMA8/21/50/200',messages[0])
+        self.assertIn('Κλείσιμο 100 πάνω από EMA8/21 και SMA50/200',messages[0])

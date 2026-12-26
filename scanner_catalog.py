@@ -83,7 +83,7 @@ def setups(data):
                 Ticker=r["ticker"],
                 Market=r["market"],
                 Date=r["date"],
-                Direction="—",
+                Direction=r.get("bias", "—"),
                 Bias=r.get("bias", "—"),
                 **({"EMA8/21": r["motion"], "Κλείσιμο": r["close"],
                     "Θέση κλεισίματος": r["position"]} if "motion" in r else {}),

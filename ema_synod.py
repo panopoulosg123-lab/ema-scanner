@@ -1,65 +1,47 @@
-"""Independent daily EMA clusters. Range is measured against the closing price."""
+"""Independent daily EMA clusters. Price position is informational only."""
 from math import isfinite
-from itertools import combinations
 from telegram_hooks import current_bar
 from scanner_version import VERSION
 
 PERIODS = (8, 21, 50, 200)
 
 
-def spread(values, close):
-    if not isfinite(close) or close <= 0 or not all(isfinite(x) and x > 0 for x in values):
+MAX_GAP_PERCENT = 1.0
+
+
+def candidate(prev, values, n):
+    old, new = prev[:n], values[:n]
+    if len(old) != n or len(new) != n or not all(isfinite(x) and x > 0 for x in (*old, *new)):
         return None
-    return 100 * (max(values) - min(values)) / close
-
-
-def mixed(window):
-    """Two or more reversal sessions in five closes, involving all three EMAs."""
-    signs = {}
-    involved = set()
-    count = 0
-    for values, close in window:
-        if spread(values[:3], close) is None:
-            signs.clear()
-            involved.clear()
-            count = 0
-            continue
-        changed = False
-        for i, j in combinations(range(3), 2):
-            diff = values[i] - values[j]
-            if diff:
-                sign = diff > 0
-                if signs.get((i, j), sign) != sign:
-                    changed = True
-                    involved.update((i, j))
-                signs[i, j] = sign
-        count += int(changed)
-    return count if count >= 2 and len(involved) == 3 else 0
+    # Preserve strict ordering of every participating pair on completed bars.
+    for i in range(n):
+        for j in range(i):
+            if (old[i] - old[j]) * (new[i] - new[j]) <= 0:
+                return None
+    # Both EMA slopes must agree. SMA50 is a reference, not a directional filter.
+    if (new[0] - old[0]) * (new[1] - old[1]) <= 0:
+        return None
+    if any(abs(new[i] - new[-1]) >= abs(old[i] - old[-1]) for i in range(n-1)):
+        return None
+    gap = 200 * (max(new) - min(new)) / (max(new) + min(new))
+    if gap <= MAX_GAP_PERCENT:
+        return dict(size=n, gap=gap, bias="LONG" if new[0] > old[0] else "SHORT")
 
 
 def detect(history):
     if len(history) < 2:
         return []
-    values, close = history[-1]
-    prev, old_close = history[-2]
-    a, b, c, _ = values
-    bias = 'LONG' if a > b > c else 'SHORT' if a < b < c else 'Μικτή'
+    prev, values = history[-2][0], history[-1][0]
     results = []
-    for n in (2, 3, 4):
-        gap = spread(values[:n], close)
-        before = spread(prev[:n], old_close)
-        if gap is None or gap > 1 or before is None:
-            continue
-        if before > 1:
-            results.append(dict(size=n, gap=gap, flips=0, bias=bias))
-    flips = mixed(history[-5:])
-    if flips and not mixed(history[:-1][-5:]):
-        results.append(dict(size=0, gap=spread(values[:3], close), flips=flips, bias=bias))
+    for n in (2, 3):
+        event = candidate(prev, values, n)
+        if event and (len(history) == 2 or not candidate(history[-3][0], prev, n)):
+            results.append(event)
     return results
 
 
 def pair_motion(previous, current):
-    """Signed EMA8 minus EMA21, independent of price normalization and EMA50."""
+    """Signed EMA8 minus EMA21, independent of price normalization and SMA50."""
     if not all(isfinite(x) for x in (*previous[:2], *current[:2])):
         return "—"
     old = previous[0] - previous[1]
@@ -80,9 +62,17 @@ def price_position(close, values):
     for period, value in zip(PERIODS, values):
         if isfinite(value):
             relation = "πάνω από" if close > value else "κάτω από" if close < value else "ίσο με"
-            groups[relation].append(str(period))
-    return " · ".join(label + " EMA" + "/".join(nums)
-                      for label, nums in groups.items() if nums)
+            groups[relation].append(period)
+    parts = []
+    for label, nums in groups.items():
+        labels = []
+        for prefix, periods in (("EMA", (8,21)), ("SMA", (50,200))):
+            group = [str(n) for n in nums if n in periods]
+            if group:
+                labels.append(prefix + "/".join(group))
+        if labels:
+            parts.append(label + " " + " και ".join(labels))
+    return " · ".join(parts)
 
 
 def scan_daily(frame, ticker, market, end):
@@ -104,11 +94,9 @@ def notify_synods(data, sent, now, markets, deliver, save):
     if data['version'] != VERSION or data['timeframe'] != '1D':
         raise ValueError('incompatible daily snapshot')
     events = data.get('ema_synods', [])
-    for n in (0, 4, 3, 2):
-        names = '/'.join(map(str, PERIODS[:n]))
-        header = f'🔔 Σύνοδος {n} EMA • {names} • Ημερήσιο\n'
-        if n == 0:
-            header = '🔀 Μικτή • Εναλλαγές EMA 8/21/50 • Ημερήσιο\n'
+    for n in (3, 2):
+        names = "EMA8/21 + SMA50" if n == 3 else "EMA8/21"
+        header = f'🔔 Σύνοδος {names} • Ημερήσιο\n'
         batch = {}
 
         def flush():
@@ -125,9 +113,7 @@ def notify_synods(data, sent, now, markets, deliver, save):
             if key in sent or key in batch:
                 continue
             line = (f"{r['ticker']} • {markets[r['market']]} • {r['date']} • "
-                    f"{r['gap']:.3f}% • σειρά 8/21/50 {r['bias']}")
-            if r['flips'] >= 2:
-                line += f" • αλλαγές σειράς σε {r['flips']} από 5 κλεισίματα"
+                    f"{r['gap']:.3f}% • κλίση EMA8/21 {r['bias']}")
             if "motion" in r:
                 line += (f"\n8/21: {r['motion']} • Κλείσιμο {r['close']:.7g} "
                          f"{r['position']}")

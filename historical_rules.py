@@ -29,18 +29,17 @@ def profile(c, tf):
         return None
     a = c.ewm(span=8, adjust=False).mean()
     b = c.ewm(span=21, adjust=False).mean()
-    prev, delta = (a - b).iloc[-2:]
-    cross = "LONG" if prev <= 0 < delta else "SHORT" if prev >= 0 > delta else "—"
+    delta = (a - b).iloc[-1]
     info = indicators(c) if tf != "1D · 1y" else None
+    alert = (info or {}).get("Alert")
     return dict(
         Timeframe=tf,
         Date=str(c.index[-1]),
         Distance=float(abs(delta / b.iloc[-1]) * 100),
-        Cross=cross,
         Direction="LONG" if delta > 0 else "SHORT" if delta < 0 else "NEUTRAL",
         EMA8=float(a.iloc[-1]),
         EMA21=float(b.iloc[-1]),
-        Alert=(info or {}).get("Alert"),
+        Alert=alert if alert and "WAVE 3" in alert else None,
     )
 
 

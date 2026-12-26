@@ -142,7 +142,7 @@ def scan_shard(index, count):
             if not 0 < (pd.Timestamp(end)-date).days <= 5:
                 raise ValueError('stale daily data')
             d=w.averages(f).iloc[-1]
-            e={f'EMA{k}':float(d[f'e{k}']) for k in (8,21,50,200)}
+            e={name:float(d[f'e{k}']) for k,name in zip((8,21,50,200),('EMA8','EMA21','SMA50','SMA200'))}
             if not all(np.isfinite(list(e.values()))):raise ValueError('invalid EMA')
             signal=latest_signal(f,t,market,refs)
             price=float(f.Close.iloc[-1]);dist=100*abs(e['EMA8']-e['EMA21'])/e['EMA21']

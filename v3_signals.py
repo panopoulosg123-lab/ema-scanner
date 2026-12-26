@@ -11,7 +11,7 @@ LABELS={
     'hidden':'🟡 Κρυφή απόκλιση',
     'fractal':'🟢 Συγχρονισμός MACD 1W/1D/H4/H2',
     'swing':'🔵 Διάσπαση επιπέδου MACD',
-    'ema3':'◆ Επιβεβαίωση 3 κεριών + EMA 8/21/50',
+    'ema3':'◆ Επιβεβαίωση 3 κεριών + EMA 8/21 + SMA50',
     'elliott':'Elliott','hook':'MACD Hook',
 }
 def side(s):return 'LONG' if s==1 else 'SHORT'

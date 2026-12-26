@@ -10,8 +10,9 @@ def indicators(f):
     close = f.Close
     m = macd(f)
     d = pd.DataFrame(index=f.index)
-    for n in (8, 21, 200):
+    for n in (8, 21):
         d[f"EMA{n}"] = close.ewm(span=n, adjust=False).mean()
+    d["SMA200"] = close.rolling(200).mean()
     d["SMA50"] = close.rolling(50).mean()
     d["HistEMA9"] = m.h
     d["HistSMA9"] = m.m - m.m.rolling(9).mean()
@@ -30,7 +31,7 @@ def pullbacks(f, d):
             (gap > 0) & (gap.shift() <= 0)
             & (sign * (d.Close - d.EMA8) > 0)
             & (sign * (d.EMA21 - d.SMA50) > 0)
-            & (sign * (d.SMA50 - d.EMA200) > 0)
+            & (sign * (d.SMA50 - d.SMA200) > 0)
             & (sign * d.SMA50.diff(5) > 0)
             & (sign * d.HistEMA9.diff() > 0)
             & (touch.shift(1).rolling(10).max() == 1)
@@ -60,7 +61,7 @@ def assessment(f, d, event, i):
         reasons.append("κλείσιμο εκτός κατεύθυνσης επιπέδου")
     if sign * (row.EMA8 - row.EMA21) < 0:
         reasons.append("αντίθετη σειρά EMA8/21")
-    for ma in ("SMA50", "EMA200"):
+    for ma in ("SMA50", "SMA200"):
         if i >= (49 if ma == "SMA50" else 199) and sign * (row.Close - row[ma]) < 0:
             reasons.append("αντίθετη τιμή ως προς " + ma)
     if sign * row.HistEMA9 < 0:
@@ -73,7 +74,7 @@ def assessment(f, d, event, i):
     status = "INVALIDATED" if invalid else "CONFLICT" if reasons else "ACTIVE"
     vals = {k: float(v) if np.isfinite(v) else None for k, v in row.items()}
     if i < 199:
-        vals["EMA200"] = None
+        vals["SMA200"] = None
     return dict(Status=status, Reason=", ".join(reasons), Level=event["level"],
                 Invalidation=stop, AsOf=str(f.index[i].date()), **vals)
 
@@ -89,6 +90,6 @@ def message(ticker, event, ctx):
     return (f"{label} • 1D • {event['direction']} • {ticker}\n"
             f"{event['stage']} | {event['date'][:10]} | Level: {number('Level')} | Close: {number('Close')}\n"
             f"{icon} {ctx['Status']} • {ctx['AsOf']} | Ακύρωση: {number('Invalidation')}\n"
-            f"EMA8/21: {number('EMA8')} / {number('EMA21')} • SMA50: {number('SMA50')} • EMA200: {number('EMA200')}\n"
+            f"EMA8/21: {number('EMA8')} / {number('EMA21')} • SMA50: {number('SMA50')} • SMA200: {number('SMA200')}\n"
             f"MACD histogram (adjusted) EMA9: {number('HistEMA9')} • SMA9: {number('HistSMA9')}\n"
             + ctx["Reason"]).strip()

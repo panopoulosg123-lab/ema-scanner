@@ -30,7 +30,9 @@ def download(ticker, interval="1d"):
 def averages(f):
     c=f.Close; h=f.High; l=f.Low
     d=pd.DataFrame(index=f.index)
-    for n in (8,21,50,200):d[f"e{n}"]=c.ewm(span=n,adjust=False,min_periods=n).mean()
+    for n in (8,21):d[f"e{n}"]=c.ewm(span=n,adjust=False,min_periods=n).mean()
+    # Historical e200 column and ema50_200 policy IDs retained for compatibility.
+    for n in (50,200):d[f"e{n}"]=c.rolling(n).mean()
     d["atr"]=pd.concat([h-l,(h-c.shift()).abs(),(l-c.shift()).abs()],axis=1).max(axis=1).ewm(alpha=1/14,adjust=False,min_periods=14).mean()
     macd=c.ewm(span=12,adjust=False,min_periods=26).mean()-c.ewm(span=26,adjust=False,min_periods=26).mean()
     d["macd"]=macd;d["hist"]=macd-macd.ewm(span=9,adjust=False,min_periods=9).mean()

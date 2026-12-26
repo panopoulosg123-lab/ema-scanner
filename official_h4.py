@@ -242,7 +242,7 @@ def scan(index):
             if m=='Greek Stocks' and 'greek' not in refs:raise ValueError('Greek reference unavailable')
             if len(f)<250:raise ValueError(f'insufficient H4 history: {len(f)}')
             if now-ts(f.index[-1])>pd.Timedelta(days=5):raise ValueError('stale H4 history')
-            d=w.averages(f).iloc[-1];e={f'EMA{k}':float(d[f'e{k}']) for k in (8,21,50,200)}
+            d=w.averages(f).iloc[-1];e={name:float(d[f'e{k}']) for k,name in zip((8,21,50,200),('EMA8','EMA21','SMA50','SMA200'))}
             if not all(np.isfinite(list(e.values()))):raise ValueError('invalid EMA')
             trades,signal=compute(f,t,m,refs)
             # Delayed scans cannot portray an older closed bar as a fresh entry.

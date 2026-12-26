@@ -8,7 +8,7 @@ import streamlit as st
 from security_engine import SecurityEngine
 
 from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
-from strategy_settings import SETTINGS, EXTRAS
+from strategy_settings import SETTINGS, EXTRAS, enabled
 from historical_rules import proximity, BETA, FX
 from scanner_catalog import FEEDS,catalog,visible,setups,frames
 from v3_signals import LABELS
@@ -44,7 +44,7 @@ def load_feed(feed):
 st.set_page_config(page_title='Elliott EMA MACD Scanner',layout='wide')
 st.title(f'Elliott / EMA / MACD Scanner · v{RELEASE}')
 timeframe=st.radio('Χρονικό πλαίσιο',['1D','H4'],horizontal=True)
-st.caption('Ολοκληρωμένα κεριά · EMA 8/21/50/200 · MACD 12/26/9 · έξι αγορές · Yahoo Finance')
+st.caption('Ολοκληρωμένα κεριά · EMA 8/21 · SMA 50/200 · MACD 12/26/9 · έξι αγορές · Yahoo Finance')
 if timeframe=='H4':st.caption('Ξεχωριστή τετράωρη σάρωση· τα μικρότερα κεριά στο κλείσιμο της συνεδρίασης συμπεριλαμβάνονται.')
 with st.sidebar.expander('Ρυθμίσεις στρατηγικών'):
     st.caption('Οι αλλαγές στο strategies.json του main ισχύουν από την επόμενη σάρωση. off = ανενεργό · dashboard = μόνο προβολή · telegram = προβολή και αποστολή.')
@@ -87,7 +87,7 @@ else:
     search=st.text_input('Αναζήτηση ονόματος ή συμβόλου')
     symbols={r['Ticker']:r['Name'] for r in data['rows']}
     if 'profiles' in data:
-        with st.expander('EMA 8/21 · απόσταση και διασταυρώσεις'):
+        with st.expander('EMA 8/21 · απόσταση MATCH / NEAR'):
             st.caption('Απόσταση ως ποσοστό του EMA21. Το MATCH και το NEAR αλλάζουν μόνο την προβολή. Τα όρια είναι σε ποσοστιαίες μονάδες.')
             st.caption('1D με ένα και τρία έτη ιστορικού, 1W με λήξη Παρασκευή.' if timeframe=='1D' else 'H4 UTC με τέσσερις πλήρεις ώρες. Η επίσημη σάρωση H4 ακολουθεί τις συνεδριάσεις.')
             left,right=st.columns(2)
@@ -100,6 +100,10 @@ else:
             st.caption(f"Εντός ορίου {sum(r['Status']=='MATCH' for r in profiles)} · Πλησιάζουν {sum(r['Status']=='NEAR' for r in profiles)} · Στην επιλογή {len(selected_profiles)}")
             if selected_profiles:
                 table=pd.DataFrame(selected_profiles).sort_values('Distance')
+                if not review:
+                    table=table.drop(columns=['Cross'],errors='ignore')
+                    if 'Alert' in table:
+                        table.loc[table.Alert.isin(['LONG warning','SHORT warning','LONG confirmed','SHORT confirmed']),'Alert']=None
                 st.dataframe(table,hide_index=True)
                 st.download_button('CSV αποστάσεων EMA',table.to_csv(index=False).encode('utf-8-sig'),f'EMA-{timeframe}.csv')
             else:st.info('Δεν υπάρχουν διαθέσιμες μετρήσεις για τα φίλτρα.')
@@ -127,8 +131,10 @@ else:
         st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
         if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     st.subheader('Squeeze και σύνοδοι EMA' if timeframe=='1D' else 'Squeeze H4')
-    st.caption('Τα αρχικά μοτίβα φαίνονται στο ALL. Η πρώτη διάσπαση με κλείσιμο εντός πέντε κεριών δίνει κατεύθυνση.')
+    st.caption('Η κλίση των EMA δίνει κατεύθυνση στη σύνοδο. Η πρώτη διάσπαση του εύρους με κλείσιμο εντός πέντε κεριών καταγράφεται χωριστά.')
     hits=visible(setups(data),cats,side,search,symbols)
+    if not review:
+        hits=[r for r in hits if r.get("Size") not in (0,4)]
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
@@ -138,7 +144,9 @@ else:
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
                 st.json(data['extension_errors'])
         rows=visible(data.get('extensions',[]),cats,side,search,symbols)
-        options=sorted({k for k in EXTRAS if timeframe in frames(k)} | {r['Strategy'] for r in rows})
+        if not review:
+            rows=[r for r in rows if r["Strategy"] not in ("ema_warning","ema_confirmed")]
+        options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})
         if options:
             selected=st.multiselect('Προβολή στρατηγικών',options,default=options)
             table=pd.DataFrame([r for r in rows if r['Strategy'] in selected])

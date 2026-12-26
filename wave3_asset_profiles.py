@@ -69,7 +69,7 @@ def feature_frame(f,market,ticker,refs):
     ref={k:aligned(refs.get(k),idx) for k in REFS}
     mom=lambda n:c.pct_change(n,fill_method=None)
     def ref_mom(k,n):return ref[k].pct_change(n,fill_method=None)
-    def trend(k,s):return (s*(ref[k]-ref[k].ewm(span=50,adjust=False,min_periods=50).mean())>0)&(s*ref_mom(k,20)>0)
+    def trend(k,s):return (s*(ref[k]-ref[k].rolling(50).mean())>0)&(s*ref_mom(k,20)>0)
     # Seasonality of subsequent 3-month total return for this calendar month in prior completed years.
     # This is known historical seasonality, not use of current year's future prices.
     seasonal=pd.Series(np.nan,index=idx,dtype=float)
