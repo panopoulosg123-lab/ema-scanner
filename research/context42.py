@@ -36,4 +36,4 @@ if __name__=='__main__':
     print(a.query("Ticker in ['AJG','PHI'] and Date=='2026-12-24'"))
     out = a.groupby(['Rule','Direction','Status']).Net20.agg(['size','count','mean','median'])
     print(out)
-    out.to_csv('releases/v4.2.0-check.csv')
+    out.to_csv('releases/continuation-check.csv')

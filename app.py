@@ -10,6 +10,7 @@ from security_engine import SecurityEngine
 from scanner_version import VERSION, RELEASE, READABLE_VERSIONS
 from strategy_settings import SETTINGS, EXTRAS, enabled
 from accumulation import LABELS as ACCUMULATIONS
+from daily_context import NAMES as CONTINUATIONS
 from historical_rules import proximity, BETA, FX
 from scanner_catalog import FEEDS,catalog,visible,setups,frames
 from v3_signals import LABELS
@@ -57,6 +58,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
+    st.link_button('Bullish και Bearish Continuation · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Continuation-GR.pdf')
     st.link_button('1.7 Διασπάσεις · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Breakout-17-GR.pdf')
     st.link_button('Συσσωρεύσεις 1.8 και 1.9 · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Accumulation-18-19-GR.pdf')
     st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v3-GR.pdf')
@@ -133,7 +135,7 @@ else:
     st.subheader('Ανεξάρτητες σαρώσεις · όλα τα πλαίσια')
     for feed,keys in FEEDS.items():
         snap=archived(f'latest_{feed}.json') if review else load_feed(feed)
-        title=' / '.join(keys)
+        title=' / '.join(CONTINUATIONS.get(k,k) for k in keys)
         if feed == 'structure' and not review:
             st.caption('1D · Τελευταία 20 κλεισίματα. Age 0 = νέο σήμα. ACTIVE σε ισχύ · CONFLICT αντίθετες ενδείξεις · INVALIDATED υπέρβαση ορίου σε κλείσιμο. Το Stage διατηρείται ως ιστορικό.')
             st.caption('Level = διάσπαση ή EMA21 κατά το pullback. Close = κλείσιμο AsOf. MACD 12/26 σε προσαρμοσμένες τιμές, με Signal EMA9 και συγκριτικά SMA9.')
@@ -141,6 +143,12 @@ else:
             st.caption(title+' · αναμονή πρώτης δημοσίευσης')
             continue
         hits=visible(snap['rows'],cats,side,search,symbols)
+        if feed=="structure" and not review:
+            st.caption("Continuation 1D · αυστηρή σειρά EMA8/EMA21/SMA50 σε όλη τη διόρθωση. Η τιμή επιτρέπεται να διαπεράσει τον SMA50.")
+            hits=[r for r in hits if r["Strategy"] not in CONTINUATIONS or "CorrectionStart" in r]
+            hits=[dict(r,Strategy=CONTINUATIONS.get(r["Strategy"],r["Strategy"])) for r in hits]
+            if hits:
+                st.download_button("CSV δομής και Continuation",pd.DataFrame(hits).to_csv(index=False).encode("utf-8-sig"),"continuation.csv")
         st.caption(f"{title} · {snap['updated_at']} · {snap['checked']}/{snap['total']} ελέγχθηκαν · {len(hits)} εμφανίζονται")
         if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     if timeframe=="1D" and not review:

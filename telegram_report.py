@@ -6,6 +6,7 @@ from pathlib import Path
 
 from extra_signals import supplemental
 from accumulation import LABELS
+from daily_context import NAMES
 from scanner_catalog import FEEDS, frames
 from strategy_settings import EXTRAS, CHAMPIONS, enabled
 from historical_rules import BETA, FX
@@ -100,7 +101,7 @@ def report(data, sent, now, deliver, save, folder=Path("data")):
         if checked < total or any(v for k,v in snap.items() if k.endswith("errors")):
             title += " • μερική κάλυψη"
         lines.append(f"{title} • {checked}/{total}")
-        lines.extend(f"{LABELS.get(k,k)}  {v}" for k,v in sorted(counts.items()))
+        lines.extend(f"{LABELS.get(k,NAMES.get(k,k))}  {v}" for k,v in sorted(counts.items()))
     message = "\n".join(lines)
     if len(message.encode("utf-16-le")) > 8192:
         raise ValueError("Daily report exceeds Telegram limit")

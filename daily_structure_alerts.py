@@ -5,7 +5,7 @@ import pandas as pd
 from scanner_catalog import observation, publish
 import yfinance as yf
 from structure_reversal import reversals
-from daily_context import indicators, pullbacks, assessment, message, PULLBACKS
+from daily_context import indicators, pullbacks, assessment, message, PULLBACKS, NAMES
 from strategy_settings import enabled
 
 
@@ -55,7 +55,7 @@ def notify_daily_structure(sent, now, send, save):
             key = "|".join((strategy+"-1D", symbol, event["direction"], event["stage"], event["date"]))
             if key in sent:
                 continue
-            entries.append((strategy+" • 1D • "+event["direction"],key,message(symbol,event,ctx)))
+            entries.append((NAMES.get(strategy,strategy)+" • 1D • "+event["direction"],key,message(symbol,event,ctx)))
     deliver_groups(entries,sent,now,send,save)
     print("DAILY_STRUCTURE_CHECKED", checked, "of", len(universe), flush=True)
     publish("structure",now,checked,len(universe),observations)

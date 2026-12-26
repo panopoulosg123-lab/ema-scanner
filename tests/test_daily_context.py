@@ -24,7 +24,7 @@ class ContextTest(unittest.TestCase):
         self.assertEqual(assessment(self.f,d,self.e,219)['Status'],'INVALIDATED')
         self.assertEqual(assessment(self.f,d,self.e,217)['Status'],'CONFLICT')
 
-    def test_mirror_cross_and_histogram(self):
+    def test_reject_old_recross(self):
         for sign,key in [(1,'bullish_pullback'),(-1,'bearish_pullback')]:
             f=self.f.copy()
             c=200+sign*np.arange(220.)*.2
@@ -36,13 +36,40 @@ class ContextTest(unittest.TestCase):
             f.iloc[-1,1:]=[f.Close.iloc[-1]-.3,f.Close.iloc[-1]+.3]
             d=indicators(f)
             events=pullbacks(f,d)
-            self.assertEqual(events[-1]['strategy'],key)
-            self.assertEqual(events[-1]['date'],f.index[-1].isoformat())
-            self.assertEqual(events[:-1],pullbacks(f.iloc[:-1],indicators(f.iloc[:-1])))
-            d.loc[f.index[-1],'HistSMA9']=-d.HistEMA9.iloc[-1]
-            ctx=assessment(f,d,events[-1],219)
-            self.assertEqual(ctx['Status'],'CONFLICT')
-            self.assertIn('διαφωνία',message('TEST',events[-1],ctx))
+            self.assertFalse(events)
+
+    def test_order_and_price_piercing_in_both_directions(self):
+        for sign,key in [(1,'bullish_pullback'),(-1,'bearish_pullback')]:
+            f=self.f.copy()
+            d=indicators(f)
+            d["SMA200"]=100-sign*10.
+            d["SMA50"]=100+sign*np.arange(220)*.001
+            d["EMA21"]=100+sign*2.
+            d["EMA8"]=100+sign*3.
+            d["Close"]=100+sign*4.
+            d["HistEMA9"]=d["HistSMA9"]=0.
+            for k,values in {
+                "EMA8":[2.6,2.2,1.9,2,2.1,2.4],
+                "EMA21":[2,1.95,1.85,1.9,1.95,2],
+                "Close":[2,-4,-1,2.3,2.4,3],
+            }.items():
+                d.loc[d.index[-6:],k]=100+sign*np.array(values)
+            d.loc[d.index[-6:],"HistEMA9"]=sign*np.array([-.1,-.2,-.4,-.3,-.2,-.1])
+            f["Close"]=d.Close
+            f["Low"],f["High"]=d.Close-.1,d.Close+.1
+            event,=pullbacks(f,d)
+            self.assertEqual(event["strategy"],key)
+            self.assertEqual(event["date"],f.index[-1].isoformat())
+            self.assertFalse(pullbacks(f.iloc[:-1],d.iloc[:-1]))
+            ctx=assessment(f,d,event,219)
+            self.assertEqual(ctx["Status"],"ACTIVE")
+            self.assertIn(event["correction"],message("TEST",event,ctx))
+            d.loc[f.index[-1],"HistSMA9"]=-d.HistEMA9.iloc[-1]
+            self.assertIn("διαφωνία",assessment(f,d,event,219)["Reason"])
+            for name, value in [("EMA8",d.EMA21.iloc[-4]),("EMA21",d.SMA50.iloc[-4]-sign)]:
+                broken=d.copy()
+                broken.loc[f.index[-4],name]=value
+                self.assertFalse(pullbacks(f,broken))
 
     def test_delivery(self):
         sent={}
