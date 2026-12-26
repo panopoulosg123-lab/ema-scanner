@@ -57,6 +57,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
+    st.link_button('1.7 Διασπάσεις · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Breakout-17-GR.pdf')
     st.link_button('Συσσωρεύσεις 1.8 και 1.9 · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Accumulation-18-19-GR.pdf')
     st.link_button('Τριπλές σύνοδοι και MATCH · ισχύοντες κανόνες','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-triple-v3-GR.pdf')
     st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
@@ -163,6 +164,14 @@ else:
         if timeframe=='1D' and data.get('synod_rules')!='triple-v3':
             hits=[r for r in hits if not r['Strategy'].startswith('EMA Synod')]
             st.info('Τριπλές σύνοδοι EMA8/21/SMA50 · αναμονή πρώτης σάρωσης με τους νέους κανόνες.')
+    if timeframe=="1D" and not review:
+        st.caption("Η 1.7 καλύπτει και τις 1.8/1.9. Στη στήλη Setup φαίνονται οι ημερομηνίες και τα επίπεδα που διασπάστηκαν.")
+        if not data.get("accumulation_breakouts"):
+            st.info("Αναμονή σάρωσης με διασπάσεις από συσσωρεύσεις.")
+        else:
+            breaks=[r for r in hits if r.get("Source")]
+            if breaks:
+                st.download_button("CSV 1.7 από 1.8/1.9",pd.DataFrame(breaks).to_csv(index=False).encode("utf-8-sig"),"breakouts-17.csv")
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')

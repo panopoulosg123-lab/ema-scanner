@@ -26,6 +26,10 @@ def section(data, tf):
             if daily and k in EXTRAS and "1W" in frames(k):
                 counts[k+" 1W"]
     if daily:
+        from setup_breakouts import ACC_BREAKS
+        for key, name in ACC_BREAKS.items():
+            if enabled(key):
+                counts[name]
         if enabled("synod"):
             counts["synod_tangled"]
             counts["EMA Synod Tangled · διάσπαση"]

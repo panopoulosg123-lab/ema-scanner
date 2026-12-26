@@ -166,6 +166,8 @@ def supplemental(data):
             yield dict(r, Timeframe="1D")
     for r in data.get("setup_breakouts", []):
         key = "synod" if r["Strategy"].startswith("EMA") else "squeeze_" + data["timeframe"]
+        if r.get("Source"):
+            key = r["Source"]
         if enabled(key):
             yield dict(r, Timeframe=data["timeframe"])
     for r in data.get("profiles", []):
@@ -209,6 +211,9 @@ def notify_extensions(data, sent, now, deliver, save):
             detail = (f" • κλείσιμο {r['Close']:.7g} • εύρος {r['Gap']:.3f}%"
                       f" • EMA8/21 {r['EMA8']:.7g}/{r['EMA21']:.7g} • SMA50 {r['SMA50']:.7g}")
         if "Setup" in r:
-            detail += " • αρχικό κερί " + r["Setup"]
+            if r.get("Source"):
+                detail += f" • κλείσιμο {r['Close']:.7g} • ημερομηνίες και επίπεδα " + r["Setup"]
+            else:
+                detail += " • αρχικό κερί " + r["Setup"]
         entries.append((f"{name} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + detail))
     deliver_groups(entries, sent, now, deliver, save)

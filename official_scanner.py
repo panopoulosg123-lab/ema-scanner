@@ -194,6 +194,7 @@ def merge(count):
     result['squeeze_on'] = [r for p in parts for r in p['squeeze_on']]
     print('SQUEEZE_ON',len(result['squeeze_on']),flush=True)
     result['accumulations'] = [r for p in parts for r in p['accumulations']]
+    result['accumulation_breakouts'] = True
     result['synod_rules'] = 'triple-v3'
     result['ema_synods'] = [r for p in parts for r in p['ema_synods']]
     print('EMA_SYNODS',len(result['ema_synods']),flush=True)

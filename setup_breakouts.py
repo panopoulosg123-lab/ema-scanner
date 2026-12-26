@@ -15,6 +15,30 @@ def first_break(f, i):
         return "SHORT"
 
 
+ACC_BREAKS = {
+    "accumulation_18": "1.7 Διάσπαση από 1.8",
+    "accumulation_19": "1.7 Διάσπαση από 1.9",
+}
+
+
+def accumulation_breakouts(f, ticker, market):
+    """Reuse the original classifiers at each setup close. Group overlapping levels."""
+    from accumulation import replay
+    groups = {}
+    for i in range(max(49, len(f)-6), len(f)-1):
+        side = first_break(f, i)
+        if not side:
+            continue
+        level = f.High.iloc[i] if side == "LONG" else f.Low.iloc[i]
+        for event in replay(f.iloc[:i+1], ticker, market, latest=True):
+            source = event["Strategy"]
+            groups.setdefault((source, side), []).append(f"{event['Date']} ({level:.7g})")
+    for (source, side), setups in groups.items():
+        yield dict(Strategy=ACC_BREAKS[source], Source=source, Ticker=ticker,
+                   Market=market, Date=str(f.index[-1].date()), Direction=side,
+                   Close=float(f.Close.iloc[-1]), Setup=", ".join(setups))
+
+
 def breakouts(f, ticker, market, tf):
     from wave3_research import averages
     from ema_synod import detect
@@ -54,4 +78,6 @@ def breakouts(f, ticker, market, tf):
                     Setup=date,
                 )
             )
+    if tf == "1D" and any(enabled(key) for key in ACC_BREAKS):
+        results.extend(accumulation_breakouts(f, ticker, market))
     return results
