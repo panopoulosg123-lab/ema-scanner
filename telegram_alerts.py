@@ -101,7 +101,7 @@ def main():
     notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save,standalone_classic=enabled('classic_telegram'))
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
-    if enabled("structure"):notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
+    if any(enabled(k) for k in ("structure", "bullish_pullback", "bearish_pullback")):notify_daily_structure(sent,now,lambda msg:send(msg,token,chat),save)
 
 def selftest():
     now=datetime(2026,12,12,tzinfo=timezone.utc)

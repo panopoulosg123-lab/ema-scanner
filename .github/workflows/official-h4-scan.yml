@@ -1,4 +1,4 @@
-name: Official v4.1 Elliott EMA MACD H4
+name: Official v4.2 Elliott EMA MACD H4
 on:
   schedule:
     - cron: '45 0,4,8,12,16,20 * * *'

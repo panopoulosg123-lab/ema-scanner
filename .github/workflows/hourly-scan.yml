@@ -1,4 +1,4 @@
-name: Official v4.1 Elliott EMA MACD scanner
+name: Official v4.2 Elliott EMA MACD scanner
 on:
   schedule:
     - cron: '7 5 * * *'

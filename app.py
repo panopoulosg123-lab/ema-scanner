@@ -55,6 +55,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.dataframe(pd.DataFrame(catalog()),hide_index=True)
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
+    st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
     st.link_button('Εγχειρίδιο παραμέτρων 4.1.0','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Scanner-v4.1.0-GR.pdf')
 guard=security_engine()
 st.link_button('Νέα σάρωση μέσω GitHub Actions',WORKFLOW_URL.replace('hourly-scan.yml','official-h4-scan.yml') if timeframe=='H4' else WORKFLOW_URL)
@@ -116,6 +117,9 @@ else:
     for feed,keys in FEEDS.items():
         snap=archived(f'latest_{feed}.json') if review else load_feed(feed)
         title=' / '.join(keys)
+        if feed == 'structure' and not review:
+            st.caption('1D · Τελευταία 20 κλεισίματα. Age 0 = νέο σήμα. ACTIVE σε ισχύ · CONFLICT αντίθετες ενδείξεις · INVALIDATED υπέρβαση ορίου σε κλείσιμο. Το Stage διατηρείται ως ιστορικό.')
+            st.caption('Level = διάσπαση ή EMA21 κατά το pullback. Close = κλείσιμο AsOf. MACD 12/26 σε προσαρμοσμένες τιμές, με Signal EMA9 και συγκριτικά SMA9.')
         if not snap:
             st.caption(title+' · αναμονή πρώτης δημοσίευσης')
             continue

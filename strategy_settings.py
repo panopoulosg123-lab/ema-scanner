@@ -48,6 +48,8 @@ CORE = {
     "squeeze_1D",
     "squeeze_H4",
     "structure",
+    "bullish_pullback",
+    "bearish_pullback",
     "divergence",
     "mtf",
     "mtf_beta",

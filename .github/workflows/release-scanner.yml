@@ -1,13 +1,13 @@
-name: Publish scanner v4.1.0
+name: Publish scanner v4.2.0
 on:
   push:
     branches: [main]
-    paths: ['releases/v4.1.0.md', '.github/workflows/release-scanner.yml', 'tests/test_dashboard_release.py']
+    paths: ['releases/v4.2.0.md', '.github/workflows/release-scanner.yml', 'tests/test_dashboard_release.py']
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: release-scanner-4-1-0
+  group: release-scanner-4-2-0
   cancel-in-progress: false
 jobs:
   verify:
@@ -29,7 +29,7 @@ jobs:
           python official_h4.py selftest
           python telegram_alerts.py --selftest
           python telegram_h4.py --selftest
-          python -c "from scanner_version import RELEASE; assert RELEASE == '4.1.0'"
+          python -c "from scanner_version import RELEASE; assert RELEASE == '4.2.0'"
   publish:
     needs: verify
     if: github.ref == 'refs/heads/main'
@@ -46,13 +46,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh release view v4.1.0 --json url -q .url; then
+          if gh release view v4.2.0 --json url -q .url; then
             echo "Release already exists"
             exit 0
           fi
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v4.1.0" --silent 2>/dev/null; then
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v4.2.0" --silent 2>/dev/null; then
             echo "Refusing to reuse a tag"
             exit 1
           fi
-          gh release create v4.1.0 "Emma Scanner/EMA-Scanner-v4.1.0-GR.pdf" releases/v4.1.0-cases.csv releases/v4.1.0-scan.zip --target "$GITHUB_SHA" --title "Elliott / EMA / MACD Scanner 4.1.0" --notes-file releases/v4.1.0.md
-          gh release view v4.1.0 --json url,isDraft,isPrerelease,tagName
+          gh release create v4.2.0 releases/v4.2.0-check.csv releases/v4.2.0.md --target "$GITHUB_SHA" --title "Elliott / EMA / MACD Scanner 4.2.0" --notes-file releases/v4.2.0.md
+          gh release view v4.2.0 --json url,isDraft,isPrerelease,tagName

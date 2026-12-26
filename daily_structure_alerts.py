@@ -5,6 +5,23 @@ import pandas as pd
 from scanner_catalog import observation, publish
 import yfinance as yf
 from structure_reversal import reversals
+from daily_context import indicators, pullbacks, assessment, message, PULLBACKS
+from strategy_settings import enabled
+
+
+def recent(f):
+    d = indicators(f)
+    events = reversals(f) if enabled("structure") else []
+    if any(enabled(k) for k in PULLBACKS):
+        events.extend(e for e in pullbacks(f, d) if enabled(e["strategy"]))
+    for e in events:
+        start = f.index.get_loc(pd.Timestamp(e["date"]))
+        if len(f) - start > 20:
+            continue
+        ctx = assessment(f, d, e, len(f)-1)
+        ctx["Age"] = len(f)-1-start
+        yield e, ctx
+
 
 def notify_daily_structure(sent, now, send, save):
     universe = json.loads(Path("official_universe.json").read_text())
@@ -21,20 +38,22 @@ def notify_daily_structure(sent, now, send, save):
             f = f[f.index.date < local.date()].sort_index()
             if len(f)<40 or (local.date()-f.index[-1].date()).days>4:
                 continue
-            events = reversals(f)
+            events = list(recent(f))
             checked += 1
         except Exception as exc:
             print("DAILY_STRUCTURE_ERROR", symbol, type(exc).__name__, flush=True)
             continue
-        for event in events:
-            if pd.Timestamp(event["date"]) != f.index[-1]:
+        for event, ctx in events:
+            strategy = event.get("strategy", "structure")
+            item = observation(row, strategy, event, event["stage"])
+            item.pop("Price")
+            observations.append(dict(item, **ctx))
+            if ctx["Age"]:
                 continue
-            observations.append(observation(row,"structure",event,event["stage"]))
-            key = "|".join(("structure-1D", symbol, event["direction"], event["stage"], event["date"]))
+            key = "|".join((strategy+"-1D", symbol, event["direction"], event["stage"], event["date"]))
             if key in sent:
                 continue
-            send(f"Price Action + MACD divergence • 1D • {event['direction']} • {symbol}\n"
-                 f"{event['stage']} | {f.index[-1].date()} | Level: {event['level']:.7g} | Close: {event['price']:.7g}")
+            send(message(symbol, event, ctx))
             sent[key] = f.index[-1].date().isoformat()
             save()
     print("DAILY_STRUCTURE_CHECKED", checked, "of", len(universe), flush=True)

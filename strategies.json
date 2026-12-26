@@ -30,6 +30,8 @@
   "squeeze_1D": true,
   "squeeze_H4": true,
   "structure": true,
+  "bullish_pullback": true,
+  "bearish_pullback": true,
   "swing": true,
   "synod": true,
   "breakout_hook_ma": "dashboard",
