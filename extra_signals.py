@@ -1,6 +1,7 @@
 """Optional closed-bar signals kept apart from production confluence and scoring."""
 
 import pandas as pd
+import hook25
 from research.roblox_rule import signals
 from strategy_settings import EMA, SETTINGS, EXTRAS, enabled
 from telegram_hooks import current_bar
@@ -81,26 +82,12 @@ def extensions(f, ticker, market, end):
                     direction, name = value.split(" ", 1)
                     add("ema_" + EMA[name], 1 if direction == "LONG" else -1, tf, frame)
             add_hooks(frame, tf, add)
-    if enabled("breakout_hook_ma"):
-        from structure_reversal import reversals
-        from macd_mtf import macd
-
-        for e in reversals(f):
-            if e["stage"] != "BREAKOUT" or pd.Timestamp(e["date"]) != f.index[-1]:
-                continue
-            s = 1 if e["direction"] == "LONG" else -1
-            g = macd(f)
-            sma = f.Close.rolling(200).mean().iloc[-1]
-            if (
-                s * g.h.iloc[-3] > s * g.h.iloc[-2] > 0
-                and s * g.h.iloc[-1] > s * g.h.iloc[-2]
-                and s * g.m.iloc[-1] > 0
-                and all(
-                    s * (f.Close.ewm(span=n, adjust=False).mean().iloc[-1] - sma) > 0
-                    for n in (8, 21)
-                )
-            ):
-                add("breakout_hook_ma", s)
+    if any(enabled(k) for k in hook25.LABELS):
+        for i, side, key, divergence, level, origin in hook25.signals(f):
+            if i == len(f)-1 and enabled(key):
+                add(key, side)
+                results[-1].update(Divergence=divergence, Level=level,
+                                   ReferenceDate=str(f.index[origin].date()), **hook25.context(f))
     if any(enabled(k) for k in EXTRAS if k.startswith("wave_")):
         from wave3_research import averages, structure
 
@@ -208,7 +195,7 @@ def notify_extensions(data, sent, now, deliver, save):
             side = r["Direction"]
             receipt = "|".join(["v4", key, r["Ticker"], tf, side, stamp])
             price = f" • {r['Close']:.7g}" if "Close" in r else ""
-            entries.append((f"{DEGREE_LABELS.get(key, key)} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price))
+            entries.append((f"{DEGREE_LABELS.get(key, hook25.LABELS.get(key, key))} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price + (hook25.detail(r) if key in hook25.LABELS else "")))
     for r in supplemental(data):
         tf = r["Timeframe"]
         raw = r["Date"] if tf=="H4" else r["Date"][:10]

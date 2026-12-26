@@ -26,7 +26,7 @@ WAVES = {
     for name in ("confirmed", "ema", "break3", "wave1")
 }
 EXTRAS = (
-    {"roblox", "roblox_rsi", "breakout_hook_ma"}
+    {"roblox", "roblox_rsi", "macd25_approach", "macd25_hook", "macd25_breakout"}
     | WAVES
     | set(STAGES)
     | set(DEGREES)

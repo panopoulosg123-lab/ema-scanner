@@ -186,12 +186,13 @@ else:
     if 'extensions' in data or not review:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
         if timeframe == "1D":
+            st.caption("2.5 · Η διαφωνία MACD και οι κινητοί είναι πληροφοριακά στοιχεία. Το Hook ενεργοποιείται ανεξάρτητα.")
             st.caption("Wave Degree · μηνιαία κατεύθυνση, εβδομαδιαία κύματα, ημερήσια ενεργοποίηση. Στο degree_5_exhaustion η κατεύθυνση αφορά την πιθανή αναστροφή.")
         if data.get('extension_errors'):
             with st.expander('Σφάλματα πρόσθετων στρατηγικών'):
                 st.json(data['extension_errors'])
         rows=visible(data.get('extensions',[]),cats,side,search,symbols)
-        rows=[r for r in rows if r["Strategy"] != "ema_breakout"]
+        rows=[r for r in rows if r["Strategy"] not in ("ema_breakout","breakout_hook_ma")]
         if not review:
             rows=[r for r in rows if r["Strategy"] not in ("ema_warning","ema_confirmed")]
         options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})
