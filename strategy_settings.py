@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from wave3_daily import STAGES
 from wave_degree import KEYS as DEGREES
+from research.roblox_rule import LABELS as ROBLOX
 
 MARKETS = ("US Stocks", "Greek Stocks", "US ETFs", "Commodities", "Crypto", "Forex")
 EMA = {
@@ -26,7 +27,8 @@ WAVES = {
     for name in ("confirmed", "ema", "break3", "wave1")
 }
 EXTRAS = (
-    {"roblox", "roblox_rsi", "macd25_approach", "macd25_hook", "macd25_breakout"}
+    set(ROBLOX)
+    | {"roblox_rsi", "macd25_approach", "macd25_hook", "macd25_breakout"}
     | WAVES
     | set(STAGES)
     | set(DEGREES)

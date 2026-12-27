@@ -1,84 +1,255 @@
+"""ROBLOX 2.6. Chronological replay using completed sessions only."""
+
+from dataclasses import dataclass
+import numpy as np
 import pandas as pd
+import hook25
+from ema_synod import candidate
+from research.roblox_rsi import rsi_signals
+
+STAGES = "watch sell_zone buy_zone divergence structure first_warning final_warning breakout confirmed false_breakout re_breakout hook_before hook_after".split()
+KEYS = {s: "roblox" if s == "breakout" else "roblox26_" + s for s in STAGES}
+LABELS = {v: "ROBLOX " + k.replace("_", " ").upper() for k, v in KEYS.items()}
+
+
+def oscillator(c):
+    m = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    return m, m - m.ewm(span=9, adjust=False).mean()
+
+
+def weekly(c, crypto):
+    w = c.resample("W-SUN" if crypto else "W-FRI").last().dropna()
+    m, h = oscillator(w)
+    result = {}
+    for t in w.index[
+        ((h > 0) & (h.shift() <= 0) & (m < 0)) | ((h < 0) & (h.shift() >= 0) & (m > 0))
+    ]:
+        # Holiday: only know the week has closed on the next available bar.
+        i = c.index.searchsorted(t)
+        if i < len(c):
+            result[i] = 1 if h[t] > 0 else -1
+    return result
+
+
+def pivots(x):
+    windows = np.lib.stride_tricks.sliding_window_view(x, 11)
+    j = windows[:, 5]
+    return set(
+        np.flatnonzero((j < windows[:, :5].min(1)) & (j < windows[:, 6:].min(1))) + 5
+    )
+
+
+def pattern(lows, highs, x, m, h):
+    """Signed coordinates. Select lowest eligible anchor and highest intervening resistance."""
+    b = lows[-1]
+    if m[b] >= 0:
+        return
+
+    def regular(a, b):
+        return x[a] > x[b] and (m[a] < m[b] or h[a] < h[b])
+
+    # Two distinct price legs, including nonadjacent pairs, ending at b.
+    if not any(
+        regular(a, b) and any(regular(k, a) for k in lows if k < a) for a in lows[:-1]
+    ):
+        return
+    for a in sorted(lows[:-1], key=x.__getitem__):
+        if not (x[b] < x[a] and m[a] < m[b]):
+            continue
+        middle = [p for p in highs if a < p < b]
+        prior = [p for p in highs if p < a]
+        if not middle or not prior:
+            continue
+        p = max(middle, key=x.__getitem__)
+        q = prior[-1]
+        if m[p] > 0 and x[p] < x[q] and m[p] > m[q]:
+            return a, p, b
+
+
+@dataclass
+class Breakout:
+    attempt: int = 0
+    above: bool = False
+    confirmed: bool = False
+
+    def step(self, delta, ready):
+        events = []
+        if delta < 0 and self.above:
+            self.above = self.confirmed = False
+            events.append("false_breakout")
+        elif delta > 0:
+            if not self.above:
+                self.attempt += 1
+                self.above = True
+                events.append("breakout" if self.attempt == 1 else "re_breakout")
+            if ready and not self.confirmed:
+                self.confirmed = True
+                events.append("confirmed")
+        return events
+
+
+def replay(f, group):
+    c = f.Close
+    if len(c) < 11:
+        return
+    if not c.index.is_unique or not c.index.is_monotonic_increasing:
+        raise ValueError("Unsorted sessions")
+    weeks = weekly(c, group == "Crypto")
+    line, hist = oscillator(c)
+    ma = pd.concat(
+        [c.ewm(span=n, adjust=False).mean() for n in (8, 21)]
+        + [c.rolling(n).mean() for n in (50, 200)],
+        axis=1,
+    )
+    slope = ma.pct_change(10, fill_method=None).to_numpy() * 10
+    averages = ma.to_numpy()
+    hooks = {(i, s) for i, s, key in hook25.events(f) if key == hook25.HOOK}
+    # A weekly cross above zero starts a decline, the opposite starts a rise.
+    starts = {}
+    periods = []
+    for i, side in weeks.items():
+        if side in starts:
+            start = starts.pop(side)
+            if c.index[i] >= c.index[start] + pd.DateOffset(months=3):
+                periods.append((start, i, side))
+        starts.setdefault(-side, i)
+    for side in (1, -1):
+        x, m, h = (s.to_numpy() * side for s in (c, line, hist))
+        lows, highs = pivots(x), pivots(-x)
+        cross = set(np.flatnonzero((h[1:] > 0) & (h[:-1] <= 0)) + 1)
+        # Zones during the original trend, independently of a later reversal.
+        zone = False
+        start = None
+        for i in range(1, len(c)):
+            if weeks.get(i) == -side:
+                start, zone = None, False
+            if weeks.get(i) == side and start is None:
+                start = c.index[i] + pd.DateOffset(months=3)
+            if start is None or c.index[i] < start:
+                continue
+            u, v, w, _ = side * averages[i]
+            hit = (
+                u > v > w
+                and side * (averages[i, 2] - averages[i - 1, 2]) > 0
+                and candidate(averages[i - 1], averages[i])
+            )
+            if hit and not zone:
+                yield i, side, "buy_zone" if side == 1 else "sell_zone", {}
+            zone = bool(hit)
+        cycles = [(a, b) for a, b, s in periods if s == side]
+        for n, (start, watch) in enumerate(cycles):
+            stop = cycles[n + 1][1] if n + 1 < len(cycles) else len(c)
+            yield watch, side, "watch", {}
+            ls, hs = [], []
+            active = None
+            first = reverse = None
+            run = 0
+            for i in range(start, stop):
+                u, v, w, z = side * averages[i]
+                aligned = u > v > w
+                trend = side * slope[i, 2]
+                if (
+                    i >= watch
+                    and first is None
+                    and aligned
+                    and x[i] > u
+                    and trend >= -0.1
+                ):
+                    first = i
+                    yield i, side, "first_warning", {}
+                if first is not None and reverse is None and u < v < w:
+                    reverse = i
+                run = run + 1 if aligned and reverse is not None else 0
+                j = i - 5
+                if j >= start and j in highs:
+                    hs.append(j)
+                if j >= start and j in lows:
+                    ls.append(j)
+                if i < watch:
+                    continue
+                if (
+                    ls
+                    and (i == watch or j in lows)
+                    and (active is None or x[ls[-1]] <= x[active[2]])
+                ):
+                    active = pattern(ls, hs, x, m, h)
+                    if active:
+                        a, p, b = active
+                        level = x[p]
+                        details = dict(
+                            Level=float(side * level),
+                            Anchor=str(c.index[a].date()),
+                            Reference=str(c.index[p].date()),
+                            Pivot=str(c.index[b].date()),
+                        )
+                        yield i, side, "divergence", details
+                        state = Breakout()
+                        structure = False
+                        turned = any(b <= k <= i for k in cross)
+                if not active:
+                    continue
+                turned |= i in cross
+                if (
+                    not structure
+                    and turned
+                    and len(ls) >= 3
+                    and ls[-3] >= b
+                    and x[ls[-3]] < x[ls[-2]] < x[ls[-1]]
+                ):
+                    structure = True
+                    yield i, side, "structure", details
+                if run == 2 and not state.attempt:
+                    old = min(
+                        (v for v in side * slope[start:first, 2] if np.isfinite(v)),
+                        default=np.nan,
+                    )
+                    recent = min(side * slope[reverse:i, 2])
+
+                    def gap(k):
+                        return abs(averages[k, 2] / averages[k, 3] - 1)
+
+                    if (
+                        old < 0
+                        and recent >= old * 0.5
+                        and gap(first) > 0
+                        and gap(i) <= gap(first) * 0.7
+                    ):
+                        yield i, side, "final_warning", details
+                peaks = [k for k in hs if k > b]
+                clean = len(peaks) >= 2 and not any(
+                    x[k] < level and m[k] > m[p] for k in peaks[-2:]
+                )
+                ready = (
+                    structure
+                    and clean
+                    and all(side * (averages[i, :3] - averages[i - 1, :3]) > 0)
+                    and side * slope[i, 3] >= -0.05
+                )
+                for event in state.step(x[i] - level, ready):
+                    yield i, side, event, dict(details, Attempt=state.attempt)
+                if (i, side) in hooks:
+                    yield i, side, (
+                        "hook_after" if state.attempt else "hook_before"
+                    ), details
 
 
 def signals(f, asset, group, pivot=5):
-    c = f.Close
-    m = (
-        c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
-    ).to_numpy()
-    d = c.diff()
-    r = 100 - 100 / (
-        1
-        + d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
-        / (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
-    )
-    lo = f.Low.to_numpy()
-    hi = f.High.to_numpy()
-    states = []
-    prev = None
-    for i in range(2 * pivot, len(f)):
-        j = i - pivot
-        islow = lo[j] < min(lo[j - pivot : j]) and lo[j] < min(lo[j + 1 : i + 1])
-        for st in states:
-            if st.get("done"):
-                continue
-            a, h = st["a"], st["h"]
-            if st.get("b") is not None and lo[i] < lo[st["b"]]:
-                st["b"] = None
-                st["hl"] = False
-            if islow:
-                if lo[j] < lo[h]:
-                    st["failed"] = True
-                if (
-                    st.get("failed")
-                    and lo[j] < lo[a]
-                    and lo[j] < lo[h]
-                    and m[j] > m[a]
-                    and min(lo[j + 1 : i + 1]) >= lo[j]
-                ):
-                    if st.get("b") is None or lo[j] < lo[st["b"]]:
-                        st.update(b=j, level=max(hi[a + 1 : j]), hl=False)
-                elif st.get("b") is not None and j > st["b"] and lo[j] > lo[st["b"]]:
-                    st["hl"] = True
-        hits = [
-            st
-            for st in states
-            if not st.get("done")
-            and st.get("b") is not None
-            and st.get("hl")
-            and c.iloc[i] > st["level"]
-        ]
-        if hits:
-            base = dict(
-                confirmed_at=f.index[i],
-                direction=1,
-                asset=asset,
-                group=group,
-                timeframe="1D",
-            )
-            yield dict(
-                base,
-                strategy="Roblox MACD",
-                patterns=[
-                    dict(
-                        anchor=str(f.index[st["a"]]),
-                        hidden=str(f.index[st["h"]]),
-                        low=str(f.index[st["b"]]),
-                        level=float(st["level"]),
-                    )
-                    for st in hits
-                ],
-            )
-            if any(
-                r.iloc[max(0, st["b"] - 2) : st["b"] + 3].min()
-                > r.iloc[max(0, st["a"] - 2) : st["a"] + 3].min()
-                for st in hits
-            ):
-                yield dict(base, strategy="Roblox MACD + RSI")
-            for st in hits:
-                st["done"] = True
-        states = [st for st in states if not st.get("done")]
-        if islow:
-            if prev is not None and lo[j] > lo[prev] and m[j] < m[prev]:
-                states.append(dict(a=prev, h=j, failed=False, b=None, hl=False))
-            prev = j
+    yield from rsi_signals(f.loc["2018-01-01":], asset, group, pivot)
+    for i, side, event, details in sorted(replay(f, group), key=lambda r: r[0]):
+        yield dict(
+            asset=asset,
+            group=group,
+            direction=side,
+            confirmed_at=f.index[i],
+            timeframe="1D",
+            strategy="Roblox 2.6 " + event,
+            key=KEYS[event],
+            details=details,
+        )
+
+
+def entries(f, asset, group, pivot=5):
+    """Only price breaks are orders. All observations remain in signals()."""
+    for row in signals(f, asset, group, pivot):
+        if row.get("key") in (None, KEYS["breakout"], KEYS["re_breakout"]):
+            yield row

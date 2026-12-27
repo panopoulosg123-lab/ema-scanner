@@ -33,7 +33,8 @@ class Scanner(unittest.TestCase):
         with patch.dict(SETTINGS, dict.fromkeys(EXTRAS, "dashboard")):
             rows = extensions(f, "T", "Crypto", end)
             self.assertEqual(rows, extensions(f.loc[:day], "T", "Crypto", end))
-            self.assertTrue({"roblox", "roblox_rsi"} <= {r["Strategy"] for r in rows})
+            self.assertIn("roblox_rsi", {r["Strategy"] for r in rows})
+            self.assertEqual(any(r["Strategy"] == "roblox" for r in rows), any(r.get("key") == "roblox" and r["confirmed_at"] == day for r in signals(f, "T", "Crypto")))
             h4_extensions(f, "T", "Crypto")
         with patch.dict(SETTINGS, dict.fromkeys(EXTRAS, "off")):
             self.assertEqual(extensions(f, "T", "Crypto", end), [])

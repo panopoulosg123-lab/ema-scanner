@@ -118,3 +118,7 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 [Έλεγχος τεσσάρων πλαισίων](releases/hook25-frames/summary.csv) · [Κάλυψη](releases/hook25-frames/coverage.csv) · [Intel](releases/hook25-frames/intel.csv)
 
 Επανάληψη με `python hook25_frames_study.py CACHE_DIR OUTPUT_DIR` και υποφακέλους `1d`, `hours`. Οι ορίζοντες μετρώνται σε κεριά κάθε πλαισίου. Οι εβδομάδες σημειώνονται την Κυριακή, οι μήνες στο ημερολογιακό τέλος. Χρησιμοποιούνται μόνο κλεισμένες περίοδοι. Το H4 έχει συντομότερο διαθέσιμο ιστορικό. Κενό πεδίο σημαίνει ότι δεν υπήρξαν μετρήσιμες εκβάσεις.
+
+### ROBLOX 2.6
+[Παράμετροι και στάδια Telegram](Emma%20Scanner/Roblox-26-GR.md) · [PDF](Emma%20Scanner/Roblox-26-GR.pdf).
+Daily LONG/SHORT with a closed weekly MACD cycle. The 2.7 RSI route is separate.

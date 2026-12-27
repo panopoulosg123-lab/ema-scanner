@@ -2,7 +2,7 @@
 
 import pandas as pd
 import hook25
-from research.roblox_rule import signals
+from research.roblox_rule import signals, LABELS as ROBLOX
 from strategy_settings import EMA, SETTINGS, EXTRAS, enabled
 from telegram_hooks import current_bar
 from wave_degree import LABELS as DEGREE_LABELS
@@ -40,16 +40,13 @@ def extensions(f, ticker, market, end):
             if i == len(f) - 1:
                 add(key, side)
 
-    if enabled("roblox") or enabled("roblox_rsi"):
-        # Match the canonical research warm-up and retain independent anchors.
-        for row in signals(f.loc["2018-01-01":], ticker, market):
-            if row["confirmed_at"] == f.index[-1]:
-                add(
-                    "roblox_rsi"
-                    if row["strategy"] == "Roblox MACD + RSI"
-                    else "roblox",
-                    1,
-                )
+    if any(enabled(k) for k in (*ROBLOX, "roblox_rsi")):
+        for row in signals(f, ticker, market):
+            key = row.get("key", "roblox_rsi")
+            if row["confirmed_at"] == f.index[-1] and enabled(key):
+                add(key, row["direction"])
+                if key in ROBLOX:
+                    results[-1].update(Stage=ROBLOX[key], **row["details"])
     if any(enabled(k) for k in EXTRAS if k.startswith(("ema_", "hook_"))):
         weekly = (
             f.resample("W-SUN")
@@ -206,6 +203,13 @@ def notify_extensions(data, sent, now, deliver, save):
             side = r["Direction"]
             receipt = "|".join(["v4", key, r["Ticker"], tf, side, stamp])
             price = f" • {r['Close']:.7g}" if "Close" in r else ""
+            if key in ROBLOX and "Stage" in r:
+                if "Level" in r:
+                    price += f" • επίπεδο {r['Level']:.7g} ({r['Reference']})"
+                if "Attempt" in r:
+                    price += f" • προσπάθεια {r['Attempt']}η"
+                entries.append((f"{ROBLOX[key]} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price))
+                continue
             entries.append((f"{DEGREE_LABELS.get(key, hook25.LABELS.get(key, key))} • {tf} • {side} • {stamp}", receipt, r["Ticker"] + price + (hook25.detail(r) if key in hook25.LABELS else "")))
     for r in supplemental(data):
         tf = r["Timeframe"]

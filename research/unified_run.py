@@ -50,7 +50,7 @@ def generate(f, ticker, group):
     from wave3_research import SPANS, averages, structure
 
     yield from ema_adapter.signals(f, ticker, group)
-    yield from roblox_rule.signals(f, ticker, group)
+    yield from roblox_rule.entries(f, ticker, group)
 
     def event(i, name, s):
         return {
@@ -207,7 +207,7 @@ def run(cache, out, full=False, events=None):
             bars = bars.div(fx.to_numpy(), axis=0)
         quotes[t] = bars
         if not events:
-            path = cache / f"{t}.daily-v2.signals.csv"
+            path = cache / f"{t}.daily-v3-r26.signals.csv"
             if not path.exists():
                 pd.DataFrame(generate(f, t, g), columns=KEYS).to_csv(path, index=False)
             signals.append(pd.read_csv(path, parse_dates=["confirmed_at"]))

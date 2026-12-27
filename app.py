@@ -58,6 +58,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
+    st.link_button("ROBLOX 2.6 • Κανόνες", "https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/Roblox-26-GR.pdf")
     st.link_button('Bullish και Bearish Continuation · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Continuation-GR.pdf')
     st.link_button('1.7 Διασπάσεις · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Breakout-17-GR.pdf')
     st.link_button('Συσσωρεύσεις 1.8 και 1.9 · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Accumulation-18-19-GR.pdf')
@@ -212,7 +213,8 @@ else:
             selected=st.multiselect('Προβολή στρατηγικών',options,default=options)
             table=pd.DataFrame([r for r in rows if r['Strategy'] in selected])
             if table.empty:st.caption('Κανένα σήμα για την επιλογή.')
-            else:st.dataframe(table)
+            else:
+                st.dataframe(table)
             st.download_button('CSV πρόσθετων στρατηγικών',table.to_csv(index=False),f'extras-{timeframe}.csv')
         else:st.caption('Δεν υπάρχουν πρόσθετα σήματα για τα επιλεγμένα φίλτρα.')
     st.subheader('Ευκαιριακές είσοδοι MACD Hook')
