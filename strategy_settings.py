@@ -36,6 +36,7 @@ EXTRAS = (
     | {"hook_" + key for key in HOOKS}
 )
 CORE = {
+    "roblox_1W", "roblox_1M",
     "ema_original",
     "ema_legacy_h4",
     "structure_beta",

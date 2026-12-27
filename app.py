@@ -196,6 +196,9 @@ else:
         rows=[r for r in rows if r["Strategy"] not in ("ema_breakout","breakout_hook_ma")]
         if not review:
             rows=[r for r in rows if r["Strategy"] not in ("ema_warning","ema_confirmed")]
+        if timeframe == "1D":
+            selected_frames = st.multiselect("Χρονικά πλαίσια πρόσθετων σημάτων", ["1D","1W","1M"], default=["1D","1W","1M"])
+            rows = [r for r in rows if r["Timeframe"] in selected_frames]
         options=sorted({k for k in EXTRAS if timeframe in frames(k) and (review or enabled(k))} | {r['Strategy'] for r in rows})
         if options:
             if not review:

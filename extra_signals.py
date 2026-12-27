@@ -3,7 +3,7 @@
 import pandas as pd
 import hook25
 from research.roblox_rsi import detail as rsi_detail
-from research.roblox_rule import signals, LABELS as ROBLOX
+from research.roblox_rule import signals, frames as roblox_frames, LABELS as ROBLOX
 from strategy_settings import EMA, SETTINGS, EXTRAS, enabled
 from telegram_hooks import current_bar
 from wave_degree import LABELS as DEGREE_LABELS
@@ -42,15 +42,17 @@ def extensions(f, ticker, market, end):
                 add(key, side)
 
     if any(enabled(k) for k in (*ROBLOX, "roblox_rsi")):
-        for row in signals(f, ticker, market):
-            key = row["key"]
-            if row["confirmed_at"] != f.index[-1] or not enabled(key):
-                continue
-            add(key, row["direction"])
-            results[-1].update(Stage=ROBLOX[key], **row["details"])
-            if enabled("roblox_rsi"):
-                results[-1].update(row["rsi"])
-                results.append(dict(results[-1], Strategy="roblox_rsi", Parent=key))
+        extra = [tf for tf in ("1W", "1M") if enabled("roblox_"+tf)]
+        for tf, bars in roblox_frames(f, end, extra):
+            for row in signals(bars, ticker, market, tf=tf):
+                key = row["key"]
+                if row["confirmed_at"] != bars.index[-1] or not enabled(key):
+                    continue
+                add(key, row["direction"], tf, bars)
+                results[-1].update(Stage=ROBLOX[key], **row["details"])
+                if enabled("roblox_rsi"):
+                    results[-1].update(row["rsi"])
+                    results.append(dict(results[-1], Strategy="roblox_rsi", Parent=key))
     if any(enabled(k) for k in EXTRAS if k.startswith(("ema_", "hook_"))):
         weekly = (
             f.resample("W-SUN")
@@ -203,7 +205,9 @@ def notify_extensions(data, sent, now, deliver, save):
             if SETTINGS[key] == "telegram":
                 continue  # The parent message already includes both comparisons.
         tf = r["Timeframe"]
-        daily_frames = ("1D", "1W", "1M") if key in hook25.LABELS else ("1D", "1W")
+        if key in ROBLOX and tf in ("1W","1M") and not enabled("roblox_"+tf):
+            continue
+        daily_frames = ("1D", "1W", "1M") if key in hook25.LABELS or key in ROBLOX else ("1D", "1W")
         if tf not in (daily_frames if data["timeframe"] == "1D" else ("H4",)):
             raise ValueError("wrong extension timeframe")
         stamp = current_bar(tf, r["Date"], now)

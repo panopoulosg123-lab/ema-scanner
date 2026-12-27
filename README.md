@@ -121,4 +121,4 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 
 ### ROBLOX 2.6 και 2.7
 [Παράμετροι και στάδια Telegram](Emma%20Scanner/Roblox-26-GR.md) · [PDF](Emma%20Scanner/Roblox-26-GR.pdf).
-Daily LONG/SHORT with a closed weekly MACD cycle. The 2.7 view adds RSI evidence to the same signals and trades.
+Daily LONG/SHORT with a closed weekly MACD cycle. Independent closed-week and closed-month scans use their own MACD cycles (roblox_1W and roblox_1M). The 2.7 view adds RSI evidence to the same signals and trades.

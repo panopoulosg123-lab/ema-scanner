@@ -49,8 +49,10 @@ def generate(f, ticker, group):
     from structure_reversal import reversals
     from wave3_research import SPANS, averages, structure
 
+    yield from roblox_rule.entries(f, ticker, group, end=END)
+    # Keep the original warm-up for unrelated models.
+    f = f.loc["2018-01-01":]
     yield from ema_adapter.signals(f, ticker, group)
-    yield from roblox_rule.entries(f, ticker, group)
 
     def event(i, name, s):
         return {
@@ -142,7 +144,7 @@ def history(cache, ticker):
 
         yf.set_tz_cache_location(str(cache / "yf"))
         f = yf.Ticker(ticker).history(
-            start="2020-10-04" if ticker == "AAVE-USD" else "2018-01-01",
+            start="2020-10-04" if ticker == "AAVE-USD" else "2004-01-01",
             end=END,
             auto_adjust=True,
             raise_errors=True,
@@ -192,6 +194,8 @@ def run(cache, out, full=False, events=None):
                 "first": bars.index[0],
                 "last": bars.index[-1],
                 "sessions": len(bars),
+                "history_from": f.index[0],
+                "monthly_bars": f.Close.resample(pd.offsets.MonthEnd()).last().dropna().loc[:pd.Timestamp(END)-pd.Timedelta(days=1)].size,
             }
         )
         currency = "EUR" if g == "Greek Stocks" else t[3:6] if g == "Forex" else "USD"
@@ -207,9 +211,9 @@ def run(cache, out, full=False, events=None):
             bars = bars.div(fx.to_numpy(), axis=0)
         quotes[t] = bars
         if not events:
-            path = cache / f"{t}.daily-v4-r27.signals.csv"
+            path = cache / f"{t}.daily-v5-r27-mtf.signals.csv"
             if not path.exists():
-                pd.DataFrame(generate(f, t, g), columns=KEYS + ["RSI14", "RSIRegular", "RSIHidden", "RSIAnchor", "RSIPivot", "RSIPrevious", "RSIReference"]).to_csv(path, index=False)
+                pd.DataFrame(generate(f, t, g), columns=KEYS + ["period_end", "timeframe", "RSI14", "RSIRegular", "RSIHidden", "RSIAnchor", "RSIPivot", "RSIPrevious", "RSIReference"]).to_csv(path, index=False)
             signals.append(pd.read_csv(path, parse_dates=["confirmed_at"]))
         print(t, len(bars), flush=True)
     pd.DataFrame(coverage).to_csv(out / "coverage.csv", index=False)

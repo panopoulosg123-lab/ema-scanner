@@ -47,7 +47,7 @@ class Roblox(unittest.TestCase):
             index=pd.bdate_range("2018", periods=len(c)),
         )
         events = list(replay(f, "US Stocks"))
-        trades = list(entries(f, "T", "US Stocks"))
+        trades = [r for r in entries(f, "T", "US Stocks") if r["timeframe"]=="1D"]
         self.assertEqual({s for i, s, k, d in events if k == "breakout"}, {1, -1})
         self.assertTrue(any(k == "confirmed" for i, s, k, d in events))
         for i, s, k, d in events:
@@ -110,7 +110,7 @@ class Roblox(unittest.TestCase):
             dict(Close=c, Open=c, High=c + 1, Low=c - 1),
             index=pd.bdate_range("2018", periods=len(c)),
         )
-        trades = list(entries(f, "T", "US Stocks"))
+        trades = [r for r in entries(f, "T", "US Stocks") if r["timeframe"]=="1D"]
         self.assertEqual(
             len(trades), len(set((r["direction"], r["confirmed_at"]) for r in trades))
         )

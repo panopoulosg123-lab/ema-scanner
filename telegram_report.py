@@ -29,7 +29,7 @@ def section(data, tf):
             counts[k]
             if daily and k in EXTRAS and "1W" in frames(k):
                 counts[k+" 1W"]
-                if k in HOOK25_LABELS:
+                if "1M" in frames(k):
                     counts[k+" 1M"]
     if daily:
         from setup_breakouts import ACC_BREAKS
@@ -106,6 +106,20 @@ def report(data, sent, now, deliver, save, folder=Path("data")):
         if checked < total or any(v for k,v in snap.items() if k.endswith("errors")):
             title += " • μερική κάλυψη"
         lines.append(f"{title} • {checked}/{total}")
+        if name == "1D":
+            for stage in sorted(set(ROBLOX_LABELS) | {"roblox_rsi"}):
+                if stage not in counts:
+                    continue
+                label = ROBLOX_LABELS.get(stage, "ROBLOX RSI") if stage != "roblox" else stage
+                summary = f"{label}  {counts.pop(stage)} (1D)"
+                for tf in ("1W", "1M"):
+                    value = counts.pop(stage+" "+tf, 0)
+                    if not enabled("roblox_"+tf):
+                        value = "off"
+                    elif not snap.get("settings", {}).get("roblox_"+tf):
+                        value = "—"
+                    summary += f" · {tf} {value}"
+                lines.append(summary)
         lines.extend(f"{LABELS.get(k,NAMES.get(k,DEGREE_LABELS.get(k,HOOK25_LABELS.get(k,ROBLOX_LABELS.get(k,k) if k!='roblox' else k))))}  {v}" for k,v in sorted(counts.items()))
     message = "\n".join(lines)
     if len(message.encode("utf-16-le")) > 8192:

@@ -34,6 +34,10 @@ def observation(item, key, event, stage, tf="1D"):
 
 
 def frames(key):
+    if key in ("roblox_1W", "roblox_1M"):
+        return key[-2:]
+    if key in ("roblox", "roblox_rsi") or key.startswith("roblox26_"):
+        return "1D / 1W / 1M"
     if key.startswith("macd25_"):
         return "1D / 1W / 1M / H4"
     if key == "ema_original":

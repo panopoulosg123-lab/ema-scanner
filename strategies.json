@@ -69,6 +69,8 @@
   "roblox26_re_breakout": "telegram",
   "roblox26_hook_before": "telegram",
   "roblox26_hook_after": "telegram",
+  "roblox_1W": true,
+  "roblox_1M": true,
   "roblox_rsi": "telegram",
   "wave_2_break3": "telegram",
   "wave_2_confirmed": "telegram",

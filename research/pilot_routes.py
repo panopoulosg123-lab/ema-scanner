@@ -126,7 +126,7 @@ def main():
                 continue
             if name.startswith("Wave3 "):
                 name = "Elliott"
-            elif name.startswith("Roblox 2.6 ") and name not in ("Roblox 2.6 breakout", "Roblox 2.6 re_breakout"):
+            elif name.startswith("Roblox 2.6 ") and not name.startswith(("Roblox 2.6 breakout", "Roblox 2.6 re_breakout")):
                 continue
             elif name.startswith("Roblox"):
                 name = "Roblox"
