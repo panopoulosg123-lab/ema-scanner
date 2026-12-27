@@ -12,6 +12,13 @@ KEYS = {s: "roblox" if s == "breakout" else "roblox26_" + s for s in STAGES}
 LABELS = {v: "ROBLOX " + k.replace("_", " ").upper() for k, v in KEYS.items()}
 
 
+SMA200_LIMIT_PCT = 0.15
+
+
+def sma200_ok(side, slope_pct):
+    return side * slope_pct >= -SMA200_LIMIT_PCT - 1e-12
+
+
 def oscillator(c):
     m = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
     return m, m - m.ewm(span=9, adjust=False).mean()
@@ -223,7 +230,7 @@ def replay(f, group):
                     structure
                     and clean
                     and all(side * (averages[i, :3] - averages[i - 1, :3]) > 0)
-                    and side * slope[i, 3] >= -0.05
+                    and sma200_ok(side, slope[i, 3])
                 )
                 for event in state.step(x[i] - level, ready):
                     yield i, side, event, dict(details, Attempt=state.attempt)

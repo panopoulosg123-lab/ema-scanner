@@ -8,6 +8,15 @@ from research.roblox_rule import Breakout, KEYS, replay, entries, pattern, pivot
 
 
 class Roblox(unittest.TestCase):
+    def test_sma200_tolerance(self):
+        from research.roblox_rule import sma200_ok
+
+        for side in (1, -1):
+            self.assertTrue(sma200_ok(side, side * -0.102715))
+            self.assertTrue(sma200_ok(side, side * -0.15))
+            self.assertFalse(sma200_ok(side, side * -0.1501))
+            self.assertTrue(sma200_ok(side, side * 0.5))
+
     def test_attempts(self):
         state = Breakout()
         self.assertEqual(state.step(1, False), ["breakout"])
