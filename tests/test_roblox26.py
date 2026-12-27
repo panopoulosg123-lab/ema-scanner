@@ -84,3 +84,61 @@ class Roblox(unittest.TestCase):
                     )
                 self.assertEqual(len(messages), 1)
                 self.assertIn("προσπάθεια 1η", messages[0])
+
+    def test_rsi_overlay(self):
+        from research.roblox_rsi import context, wilder
+
+        idx = pd.date_range("2026-04-01", periods=60)
+        values = wilder(pd.Series(range(60), index=idx))
+        self.assertAlmostEqual(values[14], 100)
+        self.assertTrue(np.isnan(values[13]))
+        details = dict(
+            Previous="2026-04-16",
+            Anchor="2026-04-17",
+            Reference="2026-04-18",
+            Pivot="2026-04-19",
+        )
+        values[15:19] = [55, 30, 51, 37]
+        for side in (1, -1):
+            info = context(values, idx, 30, side, details)
+            self.assertEqual(info["RSIRegular"], side == 1)
+            self.assertEqual(info["RSIHidden"], side == -1)
+
+    def test_one_message_and_order(self):
+        c = 100 * np.exp(np.random.default_rng(1).normal(0, 0.02, 1800).cumsum())
+        f = pd.DataFrame(
+            dict(Close=c, Open=c, High=c + 1, Low=c - 1),
+            index=pd.bdate_range("2018", periods=len(c)),
+        )
+        trades = list(entries(f, "T", "US Stocks"))
+        self.assertEqual(
+            len(trades), len(set((r["direction"], r["confirmed_at"]) for r in trades))
+        )
+        for side in (1, -1):
+            event = next(
+                r for r in trades if r["direction"] == side and r["key"] == "roblox"
+            )
+            end = event["confirmed_at"] + pd.Timedelta(days=1)
+            with patch.dict(
+                SETTINGS,
+                {
+                    **dict.fromkeys(EXTRAS, "off"),
+                    "roblox": "telegram",
+                    "roblox_rsi": "telegram",
+                },
+            ):
+                rows = extensions(f, "T", "US Stocks", end)
+                self.assertEqual(len(rows), 2)
+                self.assertEqual(rows[1]["RSI14"], event["RSI14"])
+                sent, messages = {}, []
+                for _ in range(2):
+                    notify_extensions(
+                        dict(timeframe="1D", extensions=rows),
+                        sent,
+                        end.tz_localize("UTC"),
+                        messages.append,
+                        lambda: None,
+                    )
+                self.assertEqual(len(messages), 1)
+                for text in ("RSI(14)", "κανονική", "κρυφή"):
+                    self.assertIn(text, messages[0])

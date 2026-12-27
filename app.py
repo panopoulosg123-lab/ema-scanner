@@ -58,7 +58,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
-    st.link_button("ROBLOX 2.6 • Κανόνες", "https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/Roblox-26-GR.pdf")
+    st.link_button("ROBLOX 2.6 και 2.7 • Κανόνες", "https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/Roblox-26-GR.pdf")
     st.link_button('Bullish και Bearish Continuation · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Continuation-GR.pdf')
     st.link_button('1.7 Διασπάσεις · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Breakout-17-GR.pdf')
     st.link_button('Συσσωρεύσεις 1.8 και 1.9 · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Accumulation-18-19-GR.pdf')

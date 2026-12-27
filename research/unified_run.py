@@ -207,9 +207,9 @@ def run(cache, out, full=False, events=None):
             bars = bars.div(fx.to_numpy(), axis=0)
         quotes[t] = bars
         if not events:
-            path = cache / f"{t}.daily-v3-r26.signals.csv"
+            path = cache / f"{t}.daily-v4-r27.signals.csv"
             if not path.exists():
-                pd.DataFrame(generate(f, t, g), columns=KEYS).to_csv(path, index=False)
+                pd.DataFrame(generate(f, t, g), columns=KEYS + ["RSI14", "RSIRegular", "RSIHidden", "RSIAnchor", "RSIPivot", "RSIPrevious", "RSIReference"]).to_csv(path, index=False)
             signals.append(pd.read_csv(path, parse_dates=["confirmed_at"]))
         print(t, len(bars), flush=True)
     pd.DataFrame(coverage).to_csv(out / "coverage.csv", index=False)

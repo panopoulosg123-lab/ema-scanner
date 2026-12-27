@@ -1,71 +1,56 @@
-import pandas as pd
+"""ROBLOX 2.7 reads the exact confirmed close pivots used by 2.6."""
+
+import numpy as np
 
 
-def rsi_signals(f, asset, group, pivot=5):
-    c = f.Close
-    m = (
-        c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
-    ).to_numpy()
-    d = c.diff()
-    r = 100 - 100 / (
-        1
-        + d.clip(lower=0).ewm(alpha=1 / 14, adjust=False).mean()
-        / (-d.clip(upper=0)).ewm(alpha=1 / 14, adjust=False).mean()
-    )
-    lo = f.Low.to_numpy()
-    hi = f.High.to_numpy()
-    states = []
-    prev = None
-    for i in range(2 * pivot, len(f)):
-        j = i - pivot
-        islow = lo[j] < min(lo[j - pivot : j]) and lo[j] < min(lo[j + 1 : i + 1])
-        for st in states:
-            if st.get("done"):
-                continue
-            a, h = st["a"], st["h"]
-            if st.get("b") is not None and lo[i] < lo[st["b"]]:
-                st["b"] = None
-                st["hl"] = False
-            if islow:
-                if lo[j] < lo[h]:
-                    st["failed"] = True
-                if (
-                    st.get("failed")
-                    and lo[j] < lo[a]
-                    and lo[j] < lo[h]
-                    and m[j] > m[a]
-                    and min(lo[j + 1 : i + 1]) >= lo[j]
-                ):
-                    if st.get("b") is None or lo[j] < lo[st["b"]]:
-                        st.update(b=j, level=max(hi[a + 1 : j]), hl=False)
-                elif st.get("b") is not None and j > st["b"] and lo[j] > lo[st["b"]]:
-                    st["hl"] = True
-        hits = [
-            st
-            for st in states
-            if not st.get("done")
-            and st.get("b") is not None
-            and st.get("hl")
-            and c.iloc[i] > st["level"]
-        ]
-        if hits:
-            base = dict(
-                confirmed_at=f.index[i],
-                direction=1,
-                asset=asset,
-                group=group,
-                timeframe="1D",
-            )
-            if any(
-                r.iloc[max(0, st["b"] - 2) : st["b"] + 3].min()
-                > r.iloc[max(0, st["a"] - 2) : st["a"] + 3].min()
-                for st in hits
-            ):
-                yield dict(base, strategy="Roblox MACD + RSI")
-            for st in hits:
-                st["done"] = True
-        states = [st for st in states if not st.get("done")]
-        if islow:
-            if prev is not None and lo[j] > lo[prev] and m[j] < m[prev]:
-                states.append(dict(a=prev, h=j, failed=False, b=None, hl=False))
-            prev = j
+def wilder(close, period=14):
+    changes = close.diff()
+    gains = changes.clip(lower=0)
+    losses = -changes.clip(upper=0)
+
+    def smooth(values):
+        seed = values.iloc[1 : period + 1].mean()
+        values = values.copy()
+        values.iloc[:period] = np.nan
+        if len(values) > period:
+            values.iloc[period] = seed
+        return values.ewm(alpha=1 / period, adjust=False).mean()
+
+    up, down = smooth(gains), smooth(losses)
+    return (100 * up / (up + down)).mask(up + down == 0, 50).to_numpy()
+
+
+def context(values, index, i, side, details):
+    def value(j):
+        return round(float(values[j]), 3) if np.isfinite(values[j]) else None
+
+    info = {"RSI14": value(i)}
+    if "Anchor" not in details:
+        return info
+    for name in ("Anchor", "Pivot", "Previous", "Reference"):
+        j = index.get_loc(details[name])
+        info["RSI" + name] = value(j)
+    for name, first, last in (
+        ("Regular", "Anchor", "Pivot"),
+        ("Hidden", "Previous", "Reference"),
+    ):
+        a, b = (values[index.get_loc(details[k])] for k in (first, last))
+        # LONG: lower price low and lower price high both need rising RSI.
+        info["RSI" + name] = bool(side * (b - a) > 0) if np.isfinite(a + b) else None
+    return info
+
+
+def detail(row):
+    def number(key):
+        value = row.get("RSI" + key)
+        return "—" if value is None else f"{value:.2f}"
+
+    text = " • RSI(14) " + number("14")
+    for key, label, a, b in (
+        ("Regular", "κανονική", "Anchor", "Pivot"),
+        ("Hidden", "κρυφή", "Previous", "Reference"),
+    ):
+        if "RSI" + key in row:
+            result = {True: "ναι", False: "όχι", None: "—"}[row["RSI" + key]]
+            text += f" • {label} {result} ({number(a)}→{number(b)})"
+    return text

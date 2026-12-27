@@ -2,6 +2,7 @@
 
 import pandas as pd
 import hook25
+from research.roblox_rsi import detail as rsi_detail
 from research.roblox_rule import signals, LABELS as ROBLOX
 from strategy_settings import EMA, SETTINGS, EXTRAS, enabled
 from telegram_hooks import current_bar
@@ -42,11 +43,14 @@ def extensions(f, ticker, market, end):
 
     if any(enabled(k) for k in (*ROBLOX, "roblox_rsi")):
         for row in signals(f, ticker, market):
-            key = row.get("key", "roblox_rsi")
-            if row["confirmed_at"] == f.index[-1] and enabled(key):
-                add(key, row["direction"])
-                if key in ROBLOX:
-                    results[-1].update(Stage=ROBLOX[key], **row["details"])
+            key = row["key"]
+            if row["confirmed_at"] != f.index[-1] or not enabled(key):
+                continue
+            add(key, row["direction"])
+            results[-1].update(Stage=ROBLOX[key], **row["details"])
+            if enabled("roblox_rsi"):
+                results[-1].update(row["rsi"])
+                results.append(dict(results[-1], Strategy="roblox_rsi", Parent=key))
     if any(enabled(k) for k in EXTRAS if k.startswith(("ema_", "hook_"))):
         weekly = (
             f.resample("W-SUN")
@@ -194,6 +198,10 @@ def notify_extensions(data, sent, now, deliver, save):
         key = r["Strategy"]
         if key not in EXTRAS or SETTINGS[key] != "telegram":
             continue
+        if key == "roblox_rsi" and "Parent" in r:
+            key = r["Parent"]
+            if SETTINGS[key] == "telegram":
+                continue  # The parent message already includes both comparisons.
         tf = r["Timeframe"]
         daily_frames = ("1D", "1W", "1M") if key in hook25.LABELS else ("1D", "1W")
         if tf not in (daily_frames if data["timeframe"] == "1D" else ("H4",)):
@@ -204,6 +212,8 @@ def notify_extensions(data, sent, now, deliver, save):
             receipt = "|".join(["v4", key, r["Ticker"], tf, side, stamp])
             price = f" • {r['Close']:.7g}" if "Close" in r else ""
             if key in ROBLOX and "Stage" in r:
+                if "RSI14" in r and SETTINGS["roblox_rsi"] == "telegram":
+                    price += rsi_detail(r)
                 if "Level" in r:
                     price += f" • επίπεδο {r['Level']:.7g} ({r['Reference']})"
                 if "Attempt" in r:

@@ -50,7 +50,7 @@ def section(data, tf):
             counts[name+" · διάσπαση"]
 
     def add(key, row):
-        counts[key].add((row["Ticker"],row["Date"],row["Direction"],row.get("Timeframe",tf)))
+        counts[key].add((row["Ticker"],row["Date"],row["Direction"],row.get("Timeframe",tf),row.get("Parent")))
 
     for row in data["rows"]:
         s = row.get("Signal")

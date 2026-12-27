@@ -27,14 +27,16 @@ class Scanner(unittest.TestCase):
         day = next(
             r["confirmed_at"]
             for r in signals(f, "T", "Crypto")
-            if "RSI" in r["strategy"]
+            if "rsi" in r
         )
         end = day + pd.Timedelta(days=1)
         with patch.dict(SETTINGS, dict.fromkeys(EXTRAS, "dashboard")):
             rows = extensions(f, "T", "Crypto", end)
             self.assertEqual(rows, extensions(f.loc[:day], "T", "Crypto", end))
             self.assertIn("roblox_rsi", {r["Strategy"] for r in rows})
-            self.assertEqual(any(r["Strategy"] == "roblox" for r in rows), any(r.get("key") == "roblox" and r["confirmed_at"] == day for r in signals(f, "T", "Crypto")))
+            for mirror in (r for r in rows if r["Strategy"] == "roblox_rsi"):
+                self.assertIn(dict({k:v for k,v in mirror.items() if k != "Parent"},
+                                   Strategy=mirror["Parent"]), rows)
             h4_extensions(f, "T", "Crypto")
         with patch.dict(SETTINGS, dict.fromkeys(EXTRAS, "off")):
             self.assertEqual(extensions(f, "T", "Crypto", end), [])

@@ -5,7 +5,7 @@ import numpy as np
 import pandas as pd
 import hook25
 from ema_synod import candidate
-from research.roblox_rsi import rsi_signals
+from research.roblox_rsi import wilder, context
 
 STAGES = "watch sell_zone buy_zone divergence structure first_warning final_warning breakout confirmed false_breakout re_breakout hook_before hook_after".split()
 KEYS = {s: "roblox" if s == "breakout" else "roblox26_" + s for s in STAGES}
@@ -185,6 +185,7 @@ def replay(f, group):
                         level = x[p]
                         details = dict(
                             Level=float(side * level),
+                            Previous=str(c.index[max(k for k in hs if k < a)].date()),
                             Anchor=str(c.index[a].date()),
                             Reference=str(c.index[p].date()),
                             Pivot=str(c.index[b].date()),
@@ -241,7 +242,7 @@ def replay(f, group):
 
 
 def signals(f, asset, group, pivot=5):
-    yield from rsi_signals(f.loc["2018-01-01":], asset, group, pivot)
+    rsi = wilder(f.Close)
     for i, side, event, details in sorted(replay(f, group), key=lambda r: r[0]):
         yield dict(
             asset=asset,
@@ -252,11 +253,12 @@ def signals(f, asset, group, pivot=5):
             strategy="Roblox 2.6 " + event,
             key=KEYS[event],
             details=details,
+            rsi=context(rsi, f.index, i, side, details),
         )
 
 
 def entries(f, asset, group, pivot=5):
     """Only price breaks are orders. All observations remain in signals()."""
     for row in signals(f, asset, group, pivot):
-        if row.get("key") in (None, KEYS["breakout"], KEYS["re_breakout"]):
-            yield row
+        if row["key"] in (KEYS["breakout"], KEYS["re_breakout"]):
+            yield dict(row, **row["rsi"])
