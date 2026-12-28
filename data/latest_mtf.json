@@ -1,1 +1,1 @@
-{"updated_at": "2026-12-28T06:41:46.727527+00:00", "checked": 42, "total": 1669, "rows": []}
+{"updated_at": "2026-12-28T19:04:50.041626+00:00", "checked": 1363, "total": 1669, "rows": [{"Strategy": "mtf_beta", "Ticker": "SHM", "Market": "US ETFs", "Timeframe": "H2", "Direction": "LONG", "Date": "2026-12-28T18:30:00+00:00", "Stage": "Beta", "Price": 46.999900817871094}]}
