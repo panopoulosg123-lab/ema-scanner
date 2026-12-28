@@ -1,0 +1,47 @@
+name: EMA parameter archive
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - 'data/**'
+  schedule:
+    - cron: '37 3 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ema-parameter-backup
+  cancel-in-progress: false
+jobs:
+  archive:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Prepare PDF tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y python3-reportlab fonts-dejavu-core poppler-utils
+      - name: Export and restore-check
+        run: |
+          /usr/bin/python3 parameter_backup/build.py "$RUNNER_TEMP/export"
+          pdftotext "$RUNNER_TEMP/export/Parameters.pdf" - | grep 'strategies.json' > /dev/null
+      - name: Publish version for desktop sync
+        run: |
+          set -eu
+          folder="$RUNNER_TEMP/distribution"
+          if git ls-remote --exit-code origin refs/heads/parameter-archives >/dev/null; then
+            git fetch origin refs/heads/parameter-archives
+            git worktree add --detach "$folder" FETCH_HEAD
+          else
+            git worktree add --detach --no-checkout "$folder" HEAD
+            git -C "$folder" switch --orphan parameter-archives
+          fi
+          python3 parameter_backup/archive.py "$RUNNER_TEMP/export" "$folder"
+          git -C "$folder" add versions.json versions
+          if ! git -C "$folder" diff --cached --quiet; then
+            git -C "$folder" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Archive EMA parameters $(git rev-parse --short HEAD)"
+            git -C "$folder" push origin HEAD:refs/heads/parameter-archives
+          fi
