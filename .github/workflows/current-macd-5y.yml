@@ -17,7 +17,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: champion-macd-results
           run-id: 48662438137

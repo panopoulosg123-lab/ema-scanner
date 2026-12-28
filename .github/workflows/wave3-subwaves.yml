@@ -21,7 +21,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pandas numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: wave-shard-${{ matrix.shard }}
           run-id: 48643879817
@@ -43,7 +43,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install pandas numpy yfinance
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: subwave-shard-*
           path: sub_parts

@@ -21,13 +21,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: subwave-shard-${{ matrix.shard }}
           run-id: 48646317671
           github-token: ${{ github.token }}
           path: sub
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: profile-shard-${{ matrix.shard }}
           run-id: 48652425241
@@ -49,7 +49,7 @@ jobs:
         with:
           python-version: '3.11'
       - run: pip install 'pandas==2.2.3' 'numpy<2.3' yfinance numba
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: champion-macd-*
           path: parts
