@@ -73,7 +73,7 @@ def context(f):
     return averages, macd, hist
 
 
-def detail(f, ctx, i, n):
+def detail(f, ctx, i, start):
     av, m, h = ctx
     values = {
         k: x.iloc[i]
@@ -108,9 +108,27 @@ def detail(f, ctx, i, n):
         Cross=cross(h),
         Zero=cross(m),
         PriceAction=float(f.Close.iloc[i] - f.Close.iloc[i - 1]),
+        CompressionStart=str(f.index[start]),
+        PriorTrend=(
+            " > ".join(
+                sorted(
+                    (
+                        k
+                        for k, x in zip(("EMA8", "EMA21", "SMA50", "SMA200"), av)
+                        if pd.notna(x.iloc[start - 1])
+                    ),
+                    key=lambda k: av[
+                        ("EMA8", "EMA21", "SMA50", "SMA200").index(k)
+                    ].iloc[start - 1],
+                    reverse=True,
+                )
+            )
+            if start
+            else None
+        ),
         PriorMove=(
-            float(f.Close.iloc[i - n - 1] - f.Close.iloc[i - n - 2])
-            if i >= n + 2
+            float(f.Close.iloc[start - 1] - f.Close.iloc[start - 2])
+            if start >= 2
             else None
         ),
     )

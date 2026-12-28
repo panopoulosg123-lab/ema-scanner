@@ -57,6 +57,7 @@ with st.expander('Πλήρης κατάλογος στρατηγικών και 
     st.dataframe(pd.DataFrame(catalog()),hide_index=True)
     st.caption('Δομή και αποκλίσεις 1D · ' + ' · '.join(BETA))
     st.caption('Forex 1D · ' + ' · '.join(FX))
+    st.link_button('Ενότητες 3–5 • Παράμετροι και εκκρεμότητες', 'https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/System-3-5-GR.pdf')
     st.link_button('Νέα χαρακτηριστικά 4.2.0','https://github.com/panopoulosg123-lab/ema-scanner/releases/tag/v4.2.0')
     st.link_button("ROBLOX 2.6 και 2.7 • Κανόνες", "https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/Roblox-26-GR.pdf")
     st.link_button('Bullish και Bearish Continuation · PDF','https://github.com/panopoulosg123-lab/ema-scanner/blob/main/Emma%20Scanner/EMA-Continuation-GR.pdf')
@@ -188,8 +189,18 @@ else:
         st.subheader("Confluence · Squeeze · Elliott phases")
         st.caption(f"Έλεγχος {data['system_checked']} συμβόλων · σφάλματα {len(data['system_errors'])}")
         families=st.multiselect("Οικογένειες",["confluence","squeeze_cycle","elliott_phases"])
-        intervals=st.multiselect("Πλαίσια ενδείξεων",["H4","1D","1W","1M"])
-        observations=[r for r in visible(data["system_events"],cats,side,search,symbols)
+        intervals=st.multiselect("Πλαίσια ενδείξεων",["H4","1D","1W","1M","MTF"])
+        view=st.radio("Κατάσταση ενδείξεων", ["Μεταβολές","Ενεργές συμπτώσεις","Συμπιέσεις και Release"], horizontal=True)
+        items=data["system_events"]
+        if view=="Ενεργές συμπτώσεις":
+            items=[dict(row,Strategy="confluence",Market=data["system_book"][row["Ticker"]][timeframe]["market"],
+                        Timeframe=row["Scope"]) for row in data["system_active"]]
+        elif view=="Συμπιέσεις και Release":
+            items=[dict(Ticker=t,Timeframe=tf,Direction="NEUTRAL",Strategy="squeeze_cycle",
+                        Date=q["bars"][-1],Market=q["market"],Length=q["length"],Watch=q["watch"])
+                   for t,states in data["system_book"].items() for tf,q in states.items()
+                   if q["length"]>=5 or q["watch"]]
+        observations=[r for r in visible(items,cats,side,search,symbols)
                       if (not families or r["Strategy"] in families)
                       and (not intervals or r["Timeframe"] in intervals)]
         table=pd.DataFrame(observations)

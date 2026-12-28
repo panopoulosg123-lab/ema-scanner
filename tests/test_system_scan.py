@@ -184,3 +184,95 @@ class System(unittest.TestCase):
         for _ in range(2):
             s.notify(d, sent, now, out.append, lambda: None)
         self.assertEqual(len(out), 1)
+
+    def test_digest_priority_and_resume(self):
+        now = datetime(2026, 1, 2, tzinfo=timezone.utc)
+        d = {
+            "updated_at": now.isoformat(),
+            "system_active": [
+                dict(Ticker=t, Scope="MTF", Text=x, Count=n)
+                for t, x, n in (
+                    ("AAA", "1W/A", 3),
+                    ("ZZZ", "4/4", 4),
+                    ("BBB", "1M/B", 2),
+                )
+            ],
+        }
+        with TemporaryDirectory() as folder:
+            out = []
+            sent = {}
+            s.digest(d, Path(folder), sent, now, out.append, lambda: None)
+            self.assertLess(out[0].index("ZZZ"), out[0].index("BBB"))
+            self.assertLess(out[0].index("BBB"), out[0].index("AAA"))
+            d["system_active"].pop(0)
+            s.digest(d, Path(folder), sent, now, out.append, lambda: None)
+            self.assertEqual(len(out), 1)
+
+    def test_sequential_compression_across_routes(self):
+        with TemporaryDirectory() as folder:
+            for tf in ("H4", "1D", "1W", "1M"):
+                route = "H4" if tf == "H4" else "1D"
+                file = Path(folder) / (
+                    "latest_h4.json" if route == "H4" else "latest.json"
+                )
+                snap = dict(rows=[], timeframe=route)
+                frames = {
+                    name: dict(
+                        market="Crypto", bars=["2026-01-01"], events=[], length=5
+                    )
+                    for name in {tf, route}
+                }
+                s.merge(snap, [dict(system={"X": frames})], file)
+                file.write_text(json.dumps(snap))
+            self.assertEqual(snap["system_book"]["X"]["1D"]["sequence"], list(c.FRAMES))
+            self.assertIn("H4 → 1D → 1W → 1M", snap["system_events"][0]["Text"])
+
+    def test_squeeze_context_uses_original_start(self):
+        f = frame()
+        f.loc[f.index[200] :, "Close"] = 100
+        events = [
+            r
+            for i, _, rows in s.replay(f, "1D")
+            if i > 220
+            for r in rows
+            if r["Stage"] in ("5", "10", "20")
+        ]
+        self.assertTrue(events)
+        self.assertEqual(len(set(r["CompressionStart"] for r in events[-3:])), 1)
+        self.assertEqual(len(set(r["PriorMove"] for r in events[-3:])), 1)
+
+    def test_approved_map(self):
+        methods = [
+            "EMA MATCH",
+            "accumulation_18",
+            "bullish_continuation",
+            "ema_expansion",
+            "wave3_early",
+            "macd25_hook",
+            "roblox",
+            "squeeze_cycle",
+            "classic",
+            "structure",
+            "hidden_continuation",
+            "swing",
+            "hidden",
+            "fractal",
+            "FX range",
+        ]
+        self.assertEqual(len(set(map(s.family, methods))), 15)
+        self.assertEqual(s.family("roblox26_hook_before"), s.family("hook"))
+        self.assertEqual(s.family("degree_3_start"), s.family("elliott"))
+        self.assertEqual(s.family("ema3"), s.family("fractal"))
+        for k in ("mtf", "mtf_beta", "combinations", "confluence", "ema_confirmed"):
+            self.assertIsNone(s.family(k))
+
+    def test_calendar_replay(self):
+        from backtest import confluence_replay
+
+        events = [(1, "X", tf, "1", [("Hook", "LONG", "a")]) for tf in c.FRAMES]
+        events += [(i, "X", "1M", str(i), []) for i in range(2, 5)]
+        output = list(confluence_replay(events))
+        self.assertIn("4/4", output[0]["Text"])
+        self.assertNotIn("4/4", output[-1]["Text"])
+        self.assertEqual(output[-1]["AsOf"], 4)
+        self.assertEqual(len(output), 2)

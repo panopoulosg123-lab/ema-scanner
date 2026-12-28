@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 
-def deliver_groups(entries, sent, now, deliver, save):
+def deliver_groups(entries, sent, now, deliver, save, *, ordered=False):
     groups = defaultdict(dict)
     for title, key, text in entries:
         if key not in sent:
@@ -19,7 +19,7 @@ def deliver_groups(entries, sent, now, deliver, save):
                 batch.clear()
 
         size = len(header.encode("utf-16-le"))
-        for key, text in sorted(rows.items()):
+        for key, text in (rows.items() if ordered else sorted(rows.items())):
             length = len(text.encode("utf-16-le")) + 2
             if size + length > 7600:
                 flush()

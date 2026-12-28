@@ -3,6 +3,7 @@
 from collections import defaultdict
 from pathlib import Path
 import json
+from hashlib import sha256
 import pandas as pd
 
 import confluence as cf
@@ -26,16 +27,22 @@ def replay(f, tf, latest=False):
         return
     if enabled("squeeze_cycle") and enabled("squeeze_" + tf):
         ctx = None
+        start = None
         for i, (length, events, pending) in enumerate(
             sq.replay(f.Close.to_numpy(), sq.inside(f).to_numpy())
         ):
+            previous_start = start
+            if length == 5:
+                start = i - 4
             if latest and i != len(f) - 1:
                 continue
             if ctx is None and events:
                 ctx = sq.context(f)
             rows = []
             for stage, side, lo, hi, n in events:
-                detail = sq.detail(f, ctx, i, n)
+                detail = sq.detail(
+                    f, ctx, i, previous_start if stage == "Reset" else start
+                )
                 rows.append(
                     dict(
                         Strategy="squeeze_cycle",
@@ -300,8 +307,15 @@ def merge(data, parts, target):
             return [tf for tf in cf.FRAMES if states.get(tf, {}).get("length", 0) >= 5]
 
         active = compressed(after)
-        sequence = old_sequence
+        # Keep the activation order across independently published H4 and daily jobs.
+        sequence = max(
+            [old_sequence]
+            + [state.get("sequence", []) for state in other.get(t, {}).values()],
+            key=len,
+        )
         sequence = [tf for tf in sequence if tf in active]
+        if sequence != list(cf.FRAMES)[: len(sequence)]:
+            sequence = []
         started = [tf for tf in active if tf not in compressed(before)]
         if (
             len(started) == 1
@@ -330,7 +344,7 @@ def merge(data, parts, target):
     # Delivery history is authoritative for already accepted groups.
     for event in old.get("system_events", []):
         tf = event["Timeframe"]
-        if event["Strategy"] != "confluence":
+        if event["Strategy"] != "confluence" and not event["Stage"].startswith("MTF "):
             continue
         state = incoming.get(event["Ticker"], {}).get(tf)
         if state and state["bars"][-1] == event["Date"] and event not in alerts:
@@ -360,7 +374,7 @@ def notify(data, sent, now, deliver, save):
         if k == "elliott_phases":
             text = " ".join(
                 str(r[x])
-                for x in ("Origin", "Momentum", "Level", "Divergences")
+                for x in ("Origin", "Momentum", "Level", "Divergences", "Extensions")
                 if x in r
             )
         if k == "confluence":
@@ -379,6 +393,8 @@ def notify(data, sent, now, deliver, save):
 
 
 def digest(data, folder, sent, now, deliver, save):
+    if "daily-summary|" + now.date().isoformat() in sent:
+        return
     entries = []
     peer = read(folder / "latest_h4.json")
     rows = []
@@ -405,12 +421,12 @@ def digest(data, folder, sent, now, deliver, save):
         return ("4/4" not in text, "1M/" not in text, "1W/" not in text, -count, t, tf)
 
     day = now.date().isoformat()
-    for i, (t, tf, text, count) in enumerate(sorted(rows, key=priority)):
+    for t, tf, text, count in sorted(rows, key=priority):
         entries.append(
             (
                 "Confluence • " + day,
-                f"summary-cf|{day}|{i:08}|{t}|{tf}",
+                f"summary-cf|{day}|{t}|{tf}|{sha256(text.encode()).hexdigest()}",
                 f"{t} {tf} {text}",
             )
         )
-    deliver_groups(entries, sent, now, deliver, save)
+    deliver_groups(entries, sent, now, deliver, save, ordered=True)

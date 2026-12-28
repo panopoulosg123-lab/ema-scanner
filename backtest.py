@@ -174,3 +174,42 @@ def system_replay(frame, timeframe, independent_votes=None):
                     if i+horizon < len(frame) and entry>0:
                         record[f"net_{horizon}"] = sign*(frame.Close.iloc[i+horizon]/entry-1)-COST
             yield record
+
+
+def confluence_replay(timeline):
+    """Stream (known_at_utc, ticker, timeframe, close_label, votes).
+    Group simultaneous observations before evaluating MTF. The caller supplies
+    empty bars too, so expiry follows trading sessions and not calendar time.
+    """
+    from itertools import groupby
+    import confluence as cf
+    books = {}
+    last = None
+    for timestamp, updates in groupby(timeline, key=lambda x: x[0]):
+        if last is not None and timestamp < last:
+            raise ValueError("Non-chronological observations")
+        last = timestamp
+        batch = {}
+        for _,ticker,tf,label,votes in updates:
+            if tf not in cf.FRAMES:
+                raise ValueError(tf)
+            batch.setdefault(ticker,{}).setdefault((tf,label),[]).extend(votes)
+        for ticker, changes in batch.items():
+            current = books.setdefault(ticker,{})
+            before = cf.assess(current,True)
+            for (tf,label), events_here in changes.items():
+                previous = current.get(tf,dict(bars=[],votes={}))
+                if previous["bars"] and label < previous["bars"][-1]:
+                    raise ValueError("Regressing candle")
+                bars = list(dict.fromkeys(previous["bars"]+[label]))[-10:]
+                current[tf] = dict(bars=bars,votes=cf.advance(previous["votes"],bars,events_here))
+                a,b = cf.assess({tf:previous}),cf.assess({tf:current[tf]})
+                diff = cf.changes(a,b)
+                if diff:
+                    yield dict(Version="system-v1",Ticker=ticker,AsOf=timestamp,Timeframe=tf,
+                               Stage=diff,Text=cf.describe(b) or cf.describe(a))
+            after = cf.assess(current,True)
+            diff = cf.changes(before,after,True)
+            if diff:
+                yield dict(Version="system-v1",Ticker=ticker,AsOf=timestamp,Timeframe="MTF",
+                           Stage=diff,Text=cf.describe(after,True) or cf.describe(before,True))

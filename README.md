@@ -137,3 +137,5 @@ from backtest import system_replay
 prices = pd.read_csv("OHLC.csv", index_col=0, parse_dates=True)
 pd.DataFrame(system_replay(prices, "1D")).to_csv("system-v1-1D.csv", index=False)
 ```
+
+Η backtest.confluence_replay δέχεται χρονολογικά ταξινομημένες πεντάδες (χρόνος γνώσης UTC, σύμβολο, πλαίσιο, ετικέτα κλεισίματος, ψήφοι). Περιλαμβάνονται τα κλεισίματα χωρίς σήματα με κενή λίστα. Τα ταυτόχρονα κλεισίματα αξιολογούνται μαζί πριν υπολογιστεί η πολυχρονική σύμπτωση.
