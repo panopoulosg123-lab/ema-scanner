@@ -665,6 +665,23 @@
     "v3-swing|H4|PTN|SHORT|2026-12-28T21:00:00+00:00": "2026-12-28T21:09:55.094413+00:00",
     "squeeze-on|H4|JUCY|2026-12-28T21:00:00+00:00": "2026-12-28T21:09:55.094413+00:00",
     "squeeze-on|H4|AGXI|2026-12-28T21:00:00+00:00": "2026-12-28T21:09:55.094413+00:00",
-    "squeeze-on|H4|HTZ|2026-12-28T21:00:00+00:00": "2026-12-28T21:09:55.094413+00:00"
+    "squeeze-on|H4|HTZ|2026-12-28T21:00:00+00:00": "2026-12-28T21:09:55.094413+00:00",
+    "v4|macd25_approach|DMA|H4|SHORT|2026-12-28T21:00:00+00:00": "2026-12-28T21:15:07.334865+00:00",
+    "v4|macd25_hook|NCRA|H4|SHORT|2026-12-28T21:00:00+00:00": "2026-12-28T21:15:07.334865+00:00",
+    "v4|hook_ordinary_cross|NYC|H4|SHORT|2026-12-28T21:00:00+00:00": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|confluence|DHF|H4|2026-12-28T21:00:00+00:00|H4 • Έναρξη, LONG ενίσχυση, Ίδιο κερί|LONG": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|confluence|NCRA|H4|2026-12-28T21:00:00+00:00|H4 • Λήξη, LONG εξασθένηση|NEUTRAL": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|confluence|NYC|H4|2026-12-28T21:00:00+00:00|H4 • Έναρξη, SHORT ενίσχυση, Ίδιο κερί|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|confluence|NYC|H4|2026-12-28T21:00:00+00:00|MTF • SHORT ενίσχυση|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|DHF|H4|2026-12-28T21:00:00+00:00|Wave 3 Watch|LONG": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Early Breakout|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NCRA|H4|2026-12-28T21:00:00+00:00|Wave 3 Momentum Expansion|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 3 Momentum Expansion|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 3 Watch|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 3/3 candidate|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 5 EMA|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 5 MACD + pivot + EMA|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 5 MACD cross|SHORT": "2026-12-28T21:15:07.334865+00:00",
+    "system-v1|elliott_phases|NYC|H4|2026-12-28T21:00:00+00:00|Wave 5 pivot break|SHORT": "2026-12-28T21:15:07.334865+00:00"
   }
 }
