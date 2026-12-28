@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/official-h4-scan.yml', 'official_h4.py', 'telegram_h4.py']
+    paths: ['system_scan.py', 'squeeze_cycle.py', 'confluence.py', 'elliott_phases.py', 'tests/test_system_scan.py', '.github/workflows/official-h4-scan.yml', 'official_h4.py', 'telegram_h4.py']
 permissions:
   contents: read
 concurrency:

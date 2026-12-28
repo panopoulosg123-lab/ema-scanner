@@ -111,7 +111,9 @@ def report(data, sent, now, deliver, save, folder=Path("data")):
                 for k in KEYS:
                     if enabled(k):
                         counts[k]=sum(r["Strategy"]==k for r in snap["system_events"])
-                if snap["system_checked"]<total:
+                coverage=snap.get("system_coverage",{name:snap["system_checked"]})
+                title+=" • 3–5 " + " / ".join(f"{tf} {n}" for tf,n in coverage.items())
+                if any(n<total for n in coverage.values()):
                     title+=" • ελλιπής έλεγχος ενοτήτων 3–5"
             else:
                 title+=" • χωρίς σάρωση ενοτήτων 3–5"

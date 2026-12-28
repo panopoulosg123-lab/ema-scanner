@@ -188,6 +188,8 @@ else:
     if "system_events" in data:
         st.subheader("Confluence · Squeeze · Elliott phases")
         st.caption(f"Έλεγχος {data['system_checked']} συμβόλων · σφάλματα {len(data['system_errors'])}")
+        if data.get("system_coverage"):
+            st.caption(" · ".join(f"{tf} {n}/{data['batch_total']}" for tf,n in data["system_coverage"].items()))
         families=st.multiselect("Οικογένειες",["confluence","squeeze_cycle","elliott_phases"])
         intervals=st.multiselect("Πλαίσια ενδείξεων",["H4","1D","1W","1M","MTF"])
         view=st.radio("Κατάσταση ενδείξεων", ["Μεταβολές","Ενεργές συμπτώσεις","Συμπιέσεις και Release"], horizontal=True)

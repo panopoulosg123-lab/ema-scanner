@@ -276,3 +276,29 @@ class System(unittest.TestCase):
         self.assertNotIn("4/4", output[-1]["Text"])
         self.assertEqual(output[-1]["AsOf"], 4)
         self.assertEqual(len(output), 2)
+
+    def test_partial_coverage(self):
+        with TemporaryDirectory() as folder:
+            snap = dict(rows=[], timeframe="1D")
+            s.merge(
+                snap,
+                [
+                    dict(
+                        system={
+                            "empty": {},
+                            "short": {
+                                "1D": dict(
+                                    bars=["2026-01-02"],
+                                    market="Forex",
+                                    length=0,
+                                    events=[],
+                                )
+                            },
+                        }
+                    )
+                ],
+                Path(folder) / "latest.json",
+            )
+            self.assertEqual(snap["system_coverage"], {"1D": 1, "1W": 0, "1M": 0})
+            self.assertEqual(snap["system_checked"], 1)
+            self.assertEqual(snap["system_errors"][0]["ticker"], "empty")

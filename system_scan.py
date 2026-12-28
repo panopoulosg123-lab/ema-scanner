@@ -180,13 +180,25 @@ def merge(data, parts, target):
     book = old.get("system_book", {})
     other = peer.get("system_book", {})
     incoming = {t: v for p in parts for t, v in p.get("system", {}).items()}
+    incomplete = [
+        dict(ticker=t, reason="Missing closed " + route + " bars")
+        for t, v in incoming.items()
+        if route not in v
+    ]
+    incoming = {t: v for t, v in incoming.items() if route in v}
+    coverage = {
+        tf: sum(tf in v for v in incoming.values())
+        for tf in (("H4",) if route == "H4" else ("1D", "1W", "1M"))
+    }
     alerts = []
     data.update(
         system_book=book,
         system_events=alerts,
         system_active=[],
         system_checked=len(incoming),
-        system_errors=[e for p in parts for e in p.get("system_errors", [])],
+        system_coverage=coverage,
+        system_errors=incomplete
+        + [e for p in parts for e in p.get("system_errors", [])],
     )
     hits = defaultdict(list)
     for r in inputs(data):

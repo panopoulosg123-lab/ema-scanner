@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['.github/workflows/hourly-scan.yml']
+    paths: ['system_scan.py', 'squeeze_cycle.py', 'confluence.py', 'elliott_phases.py', 'tests/test_system_scan.py', '.github/workflows/hourly-scan.yml']
 permissions:
   contents: read
 concurrency:
