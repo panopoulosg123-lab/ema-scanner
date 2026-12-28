@@ -29,7 +29,7 @@ jobs:
           path: universe
       - run: python -u wave1_macd_research.py selftest
       - run: python -u wave1_macd_research.py scan --shard ${{ matrix.shard }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macd-shard-${{ matrix.shard }}
           path: macd_results/
@@ -55,7 +55,7 @@ jobs:
           pattern: macd-shard-*
           path: macd_parts
       - run: python -u wave1_macd_research.py aggregate
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: macd-research-results
           path: macd_results/
