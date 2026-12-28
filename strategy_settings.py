@@ -36,6 +36,12 @@ EXTRAS = (
     | {"hook_" + key for key in HOOKS}
 )
 CORE = {
+    "confluence",
+    "squeeze_cycle",
+    "squeeze_1W",
+    "squeeze_1M",
+    "elliott_phases",
+
     "roblox_1W", "roblox_1M",
     "ema_original",
     "ema_legacy_h4",

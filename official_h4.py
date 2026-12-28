@@ -19,6 +19,7 @@ from extra_signals import h4_extensions
 from daily_squeeze import scan_squeeze_h4
 from opportunity_hook import opportunities
 import signal_history as tracking
+import system_scan
 import v3_signals as multi
 VERSION=daily.VERSION
 CONFIG=daily.CONFIG
@@ -199,6 +200,7 @@ def scan(index):
     hooks=[];rows=[];errors=[];metrics={}
     indications=[];context_errors=[];settled={};book=tracking.read(SNAP)
     checked=0;contexts=0
+    system={};system_errors=[]
     for j,item in enumerate(items,1):
         t,m=item['ticker'],item['market']
         try:
@@ -209,6 +211,10 @@ def scan(index):
             except Exception as exc:legacy_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
                 if len(f) and pd.Timedelta(0)<=now-ts(f.index[-1])<=pd.Timedelta(hours=6):
+                    try:
+                        system[t]=system_scan.collect(f,t,m,"H4")
+                    except Exception as exc:
+                        system_errors.append(dict(ticker=t,reason=type(exc).__name__))
                     extra.extend(h4_extensions(f,t,m))
                     setup_hits.extend(breakouts(f,t,m,'H4'))
             except Exception as exc:
@@ -257,7 +263,7 @@ def scan(index):
         except Exception as e:errors.append(dict(ticker=t,market=m,error=str(e)[:180]))
         if j%20==0:print('H4_PROGRESS',index,j,len(items),flush=True)
     path=Path('h4_shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps(dict(profiles=profiles,legacy_hits=legacy_hits,legacy_errors=legacy_errors,setup_breakouts=setup_hits,extensions=extra,extension_errors=extra_errors,version=VERSION,squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
+    path.write_text(json.dumps(dict(system=system,system_errors=system_errors,profiles=profiles,legacy_hits=legacy_hits,legacy_errors=legacy_errors,setup_breakouts=setup_hits,extensions=extra,extension_errors=extra_errors,version=VERSION,squeeze_on=squeezes,settled=settled,indications=indications,context_errors=context_errors,checked=checked,contexts=contexts,opportunities=hooks,index=index,rows=rows,errors=errors,metrics=metrics),ensure_ascii=False,allow_nan=False))
     print('H4_SHARD',index,len(rows),len(items),flush=True)
 
 def merge():
@@ -303,6 +309,7 @@ def merge():
     report['context_errors']=[q for p in parts for q in p['context_errors']]
     report['checked']=sum(p['checked'] for p in parts)
     report['contexts']=sum(p['contexts'] for p in parts)
+    system_scan.merge(report,parts,SNAP)
     tracking.update(report,old,parts)
     print('V3_H4',dict(checked=report['checked'],contexts=report['contexts'],context_errors=len(report['context_errors']),
           indications=len(report['indications']),combinations=len(report['combinations']),stats=len(report['forward_stats'])))

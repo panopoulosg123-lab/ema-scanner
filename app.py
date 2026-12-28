@@ -184,6 +184,17 @@ else:
     if hits:st.dataframe(pd.DataFrame(hits),hide_index=True)
     elif 'setup_breakouts' not in data:st.caption('Αναμονή νέας σάρωσης με διασπάσεις.')
     else:st.caption('Δεν υπάρχουν μοτίβα για τα επιλεγμένα φίλτρα.')
+    if "system_events" in data:
+        st.subheader("Confluence · Squeeze · Elliott phases")
+        st.caption(f"Έλεγχος {data['system_checked']} συμβόλων · σφάλματα {len(data['system_errors'])}")
+        families=st.multiselect("Οικογένειες",["confluence","squeeze_cycle","elliott_phases"])
+        intervals=st.multiselect("Πλαίσια ενδείξεων",["H4","1D","1W","1M"])
+        observations=[r for r in visible(data["system_events"],cats,side,search,symbols)
+                      if (not families or r["Strategy"] in families)
+                      and (not intervals or r["Timeframe"] in intervals)]
+        table=pd.DataFrame(observations)
+        st.dataframe(table)
+        st.download_button("CSV ενδείξεων",table.to_csv(index=False).encode("utf-8-sig"),"system-events.csv")
     if 'extensions' in data or not review:
         st.subheader('Πρόσθετες στρατηγικές · έρευνα')
         if timeframe == "1D":

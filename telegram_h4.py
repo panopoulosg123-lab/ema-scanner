@@ -63,6 +63,8 @@ def main():
     flush(group);save();print('H4_TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
 
     notify_extensions(data,sent,now,lambda msg:send(msg,token,chat),save)
+    from system_scan import notify as notify_system
+    notify_system(data,sent,now,lambda msg:send(msg,token,chat),save)
     notify(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_extra(data,'H4',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_squeeze(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)

@@ -122,3 +122,18 @@ LONG με EMA8 > EMA21 > SMA50 και SHORT με EMA8 < EMA21 < SMA50 από τ�
 ### ROBLOX 2.6 και 2.7
 [Παράμετροι και στάδια Telegram](Emma%20Scanner/Roblox-26-GR.md) · [PDF](Emma%20Scanner/Roblox-26-GR.pdf).
 Daily LONG/SHORT with a closed weekly MACD cycle. Independent closed-week and closed-month scans use their own MACD cycles (roblox_1W and roblox_1M). The 2.7 view adds RSI evidence to the same signals and trades.
+
+## Ενότητες 3–5 • system-v1
+
+[Μεταφερόμενες προδιαγραφές και αποφάσεις](SYSTEM_SPECIFICATIONS.md) · [PDF παραμέτρων](Emma%20Scanner/System-3-5-GR.pdf) · [Κατάσταση υλοποίησης](SYSTEM_STATUS.md)
+
+Οι νέοι διακόπτες είναι confluence, squeeze_cycle, squeeze_1W, squeeze_1M και elliott_phases. Οι ενδείξεις εμφανίζονται στις ημερήσιες και H4 σαρώσεις, στην ενότητα Confluence • Squeeze • Elliott phases του dashboard και στο CSV. Το system_book κρατά τα τελευταία πραγματικά κεριά και τις ψήφους ανά σύμβολο και πλαίσιο. Το system_events περιέχει τις μεταβολές, ενώ το system_active τις ενεργές συμπτώσεις. Η πρώτη σάρωση ξεκινά την καταγραφή ψήφων. Δεν υποθέτουμε ότι υπήρξαν σήματα σε μη διαθέσιμες σαρώσεις.
+
+Ιστορική μελέτη με κλεισμένα OHLC ανά πλαίσιο σε αύξουσα χρονική σειρά, χωρίς εκτέλεση εντολών. Το independent_votes δέχεται επιπλέον ψήφους ανά ετικέτα κεριού, ως λίστες τριάδων (οικογένεια, κατεύθυνση, στάδιο). Η μελέτη χρησιμοποιεί τις υφιστάμενες διάρκειες και το κόστος του backtest. Τα πεδία net αφορούν μόνο υποθετικές εκβάσεις από το επόμενο άνοιγμα.
+
+```python
+import pandas as pd
+from backtest import system_replay
+prices = pd.read_csv("OHLC.csv", index_col=0, parse_dates=True)
+pd.DataFrame(system_replay(prices, "1D")).to_csv("system-v1-1D.csv", index=False)
+```

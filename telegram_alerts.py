@@ -107,6 +107,8 @@ def main():
     flush(group);save()
     print('TELEGRAM_NEW_SIGNALS_SENT',len(rows),flush=True)
     notify_extensions(data,sent,now,lambda msg:send(msg,token,chat),save)
+    from system_scan import notify as notify_system
+    notify_system(data,sent,now,lambda msg:send(msg,token,chat),save)
     notify(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save)
     notify_extra(data,'1D',sent,now,MARKETS,lambda msg:send(msg,token,chat),save,standalone_classic=enabled('classic_telegram'))
     notify_synods(data,sent,now,MARKETS,lambda msg:send(msg,token,chat),save)

@@ -78,6 +78,9 @@ def section(data, tf):
 def report(data, sent, now, deliver, save, folder=Path("data")):
     day = now.date().isoformat()
     key = "daily-summary|" + day
+    if "system_events" in data and enabled("confluence"):
+        from system_scan import digest
+        digest(data,folder,sent,now,deliver,save)
     if key in sent:
         return
     lines = [f"📊 Ημερήσια αναφορά • {day} UTC",
@@ -103,6 +106,15 @@ def report(data, sent, now, deliver, save, folder=Path("data")):
         else:
             checked, total = snap["batch_successful"], snap["batch_total"]
             counts = section(snap,name)
+            if "system_events" in snap:
+                from system_scan import KEYS
+                for k in KEYS:
+                    if enabled(k):
+                        counts[k]=sum(r["Strategy"]==k for r in snap["system_events"])
+                if snap["system_checked"]<total:
+                    title+=" • ελλιπής έλεγχος ενοτήτων 3–5"
+            else:
+                title+=" • χωρίς σάρωση ενοτήτων 3–5"
         if checked < total or any(v for k,v in snap.items() if k.endswith("errors")):
             title += " • μερική κάλυψη"
         lines.append(f"{title} • {checked}/{total}")

@@ -19,6 +19,7 @@ from accumulation import replay as accumulation_replay
 from opportunity_hook import opportunities
 from v3_signals import daily_classic
 import signal_history as tracking
+import system_scan
 
 from scanner_version import VERSION
 CONFIG = json.loads(Path('champion_macd_policy.json').read_text())
@@ -98,6 +99,7 @@ def scan_shard(index, count):
     accumulations=[]
     synods=[]; hooks=[]; rows=[]; errors=[]; indications=[]; classic_errors=[]
     book=tracking.read('data/latest.json');settled={}
+    system={};system_errors=[]
     for j,item in enumerate(items,1):
         t,market=item['ticker'],item['market']
         try:
@@ -107,6 +109,10 @@ def scan_shard(index, count):
             except Exception as exc:legacy_errors.append(dict(ticker=t,reason=type(exc).__name__))
             try:
                 if not f.empty and (pd.Timestamp(end)-f.index[-1]).days<=4:
+                    try:
+                        system[t]=system_scan.collect(f,t,market,"1D",end)
+                    except Exception as exc:
+                        system_errors.append(dict(ticker=t,reason=type(exc).__name__))
                     extra.extend(extensions(f,t,market,end))
                     setup_hits.extend(breakouts(f.loc[f.index<pd.Timestamp(end)],t,market,'1D'))
             except Exception as exc:
@@ -162,7 +168,7 @@ def scan_shard(index, count):
             errors.append({'ticker':t,'market':market,'error':str(e)[:180]})
         if j%20==0:print('OFFICIAL_PROGRESS',index,j,len(items),flush=True)
     path=Path('shards')/f'shard-{index}.json';path.parent.mkdir(exist_ok=True)
-    path.write_text(json.dumps({'profiles':profiles,'legacy_hits':legacy_hits,'legacy_errors':legacy_errors,'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'accumulations':accumulations,'settled':settled,'opportunities':hooks,'indications':indications,
+    path.write_text(json.dumps({'system':system,'system_errors':system_errors,'profiles':profiles,'legacy_hits':legacy_hits,'legacy_errors':legacy_errors,'setup_breakouts':setup_hits,'extensions':extra,'extension_errors':extra_errors,'squeeze_on':squeezes,'ema_synods':synods,'accumulations':accumulations,'settled':settled,'opportunities':hooks,'indications':indications,
                                 'classic_errors':classic_errors,'index':index,'count':count,'total':len(universe),
                                 'batch_total':len(items),'rows':rows,'errors':errors,'version':VERSION},ensure_ascii=False,allow_nan=False))
     print('OFFICIAL_SHARD',index,len(rows),len(items),flush=True)
@@ -202,6 +208,7 @@ def merge(count):
     result['classic_errors'] = [t for p in parts for t in p['classic_errors']]
     print('CLASSIC_DAILY',len(result['indications']),'ERRORS',len(result['classic_errors']),flush=True)
     target=Path('data/latest.json');target.parent.mkdir(exist_ok=True)
+    system_scan.merge(result,parts,target)
     tracking.update(result,{'observations':tracking.read(target)},parts)
     print('V3_DAILY_STATS',len(result['forward_stats']),len(result['combinations']))
     target.write_text(json.dumps(result,ensure_ascii=False,allow_nan=False))

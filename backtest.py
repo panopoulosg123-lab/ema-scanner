@@ -134,3 +134,43 @@ def main():
 if __name__ == "__main__":
     main()
 
+
+
+def system_replay(frame, timeframe, independent_votes=None):
+    """Versioned event study. Supply dated (family, direction, stage) triples
+    from other methods when available. No inference from future returns.
+    """
+    import confluence as cf
+    from system_scan import replay, vote, stamp
+    if timeframe not in cf.FRAMES:
+        raise ValueError(timeframe)
+    grouped = {}
+    for i, _, events_at_bar in replay(frame, timeframe):
+        grouped.setdefault(i, []).extend(events_at_bar)
+    book = {}
+    view = cf.assess({})
+    dates = [stamp(timeframe, x) for x in frame.index]
+    for i, date in enumerate(dates):
+        votes = list((independent_votes or {}).get(date, []))
+        rows = list(grouped.get(i, []))
+        for row in rows:
+            v = vote(row["Strategy"], row["Direction"], row["Stage"])
+            if v:
+                votes.append(v)
+        bars = dates[max(0, i-9):i+1]
+        book = cf.advance(book, bars, votes)
+        current = cf.assess({timeframe:dict(bars=bars, votes=book)})
+        changes = cf.changes(view, current)
+        if changes:
+            rows.append(dict(Strategy="confluence", Stage=", ".join(changes),
+                             Text=cf.describe(current) or cf.describe(view), Direction="NEUTRAL"))
+        view = current
+        for row in rows:
+            record = dict(row, Version="system-v1", Timeframe=timeframe, Date=date)
+            if row["Direction"] in cf.SIDES and i+1 < len(frame):
+                entry = frame.Open.iloc[i+1]
+                sign = 1 if row["Direction"]=="LONG" else -1
+                for horizon in HORIZONS:
+                    if i+horizon < len(frame) and entry>0:
+                        record[f"net_{horizon}"] = sign*(frame.Close.iloc[i+horizon]/entry-1)-COST
+            yield record

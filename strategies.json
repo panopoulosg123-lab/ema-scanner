@@ -87,5 +87,10 @@
   "wave_8_break3": "telegram",
   "wave_8_confirmed": "telegram",
   "wave_8_ema": "telegram",
-  "wave_8_wave1": "telegram"
+  "wave_8_wave1": "telegram",
+  "confluence": true,
+  "squeeze_cycle": true,
+  "squeeze_1W": true,
+  "squeeze_1M": true,
+  "elliott_phases": true
 }
