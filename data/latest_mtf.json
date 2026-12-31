@@ -1,1 +1,1 @@
-{"updated_at": "2026-12-31T09:28:48.372521+00:00", "checked": 42, "total": 1669, "rows": []}
+{"updated_at": "2026-12-31T17:31:53.843528+00:00", "checked": 1401, "total": 1669, "rows": [{"Strategy": "mtf_beta", "Ticker": "AVAX-USD", "Market": "Crypto", "Timeframe": "H2", "Direction": "SHORT", "Date": "2026-12-31T16:00:00+00:00", "Stage": "Beta", "Price": 5.501999855041504}]}
