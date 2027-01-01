@@ -31,7 +31,10 @@ def send(revision, blob):
         document = result["result"]["document"]
         if result["ok"] is not True or not document["file_id"] or document["file_size"] != len(blob):
             raise ValueError()
-    except Exception:
+    except urllib.error.HTTPError as error:
+        raise RuntimeError(f"Telegram HTTP {error.code}") from None
+    except Exception as error:
+        print("Telegram response check", type(error).__name__, flush=True)
         raise RuntimeError("Telegram document acceptance unconfirmed") from None
 
 
