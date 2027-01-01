@@ -106,7 +106,7 @@ def build(out):
         blocks.append("### "+source)
         for market,profile in policies.get("markets",policies).items():
             blocks.append(f"- {market} · {profile['gate']} · "+json.dumps(profile["rule"],ensure_ascii=False))
-    for name in ("README.md","Emma Scanner/Roblox-26-GR.md","releases/degree.md","releases/wave3-daily.md","releases/hook25.md","AGENTS.md"):
+    for name in ("WORK_LOG.md","README.md","Emma Scanner/Roblox-26-GR.md","releases/degree.md","releases/wave3-daily.md","releases/hook25.md","AGENTS.md"):
         blocks.extend(["## Πηγή • "+name,read(name)])
     text="\n\n".join(blocks)+"\n"
     (out/"Parameters.md").write_text(text,encoding="utf-8")

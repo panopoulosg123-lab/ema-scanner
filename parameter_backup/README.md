@@ -4,9 +4,8 @@
 
 ## Εγκατάσταση στον υπολογιστή
 
-Χρειάζεται Python 3.9 ή νεότερη. Αποσυμπίεσε το πακέτο εγκατάστασης σε δικό σου φάκελο. Μπορείς να ελέγξεις το sync.py πριν το εκτελέσεις. Δεν χρειάζονται κωδικοί GitHub ή δικαιώματα διαχειριστή.
+Στα Windows 10/11 αποσυμπίεσε το πακέτο και άνοιξε μία φορά το Install-Windows.cmd μαζί με το Windows.ps1 στον ίδιο φάκελο. Χρησιμοποιεί Windows PowerShell χωρίς Python. Μετά το Installed η εργασία EMA-Parameters τρέχει στη σύνδεση του χρήστη και καθημερινά στις 19:00 τοπική ώρα. Για άμεσο έλεγχο επίλεξε Εκτέλεση στη Βιβλιοθήκη χρονοδιαγράμματος εργασιών.
 
-- Windows με τοπική εγκατάσταση Python. Άνοιξε το Install-Windows.cmd ή εκτέλεσε στο PowerShell του φακέλου `py -3 sync.py --install`.
 - macOS με Python 3. Άνοιξε Terminal στον φάκελο και εκτέλεσε `python3 sync.py --install`.
 - Linux με systemd χρήστη. Εκτέλεσε `python3 sync.py --install`.
 
@@ -23,3 +22,7 @@
 - Windows. Στη Βιβλιοθήκη χρονοδιαγράμματος εργασιών απενεργοποίησε το EMA-Parameters.
 - macOS. Εκτέλεσε `launchctl bootout gui/$(id -u)/org.ema.scanner.parameters` και μετακίνησε το ~/Library/LaunchAgents/org.ema.scanner.parameters.plist έξω από το LaunchAgents.
 - Linux. Εκτέλεσε `systemctl --user disable --now org.ema.scanner.parameters.timer`.
+
+## Ημερολόγιο και Telegram
+
+Το WORK_LOG.md ενημερώνεται με τις αποφάσεις και τις εκκρεμότητες πριν τη δημοσίευση. Η συνομιλία δεν εξάγεται αυτόματα. Από την πρώτη νέα έκδοση μετά την 44276a6 το GitHub Action αποστέλλει το ZIP ως έγγραφο στο ρυθμισμένο Telegram ανεξάρτητα από τον υπολογιστή. Η επιβεβαίωση του API καταγράφεται στον κλάδο parameter-archives στο telegram-accepted με το SHA-256. Εκκρεμείς αποστολές επαναλαμβάνονται στην επόμενη εκτέλεση. Αν διακοπεί η σύνδεση μετά την παραλαβή αλλά πριν αποθηκευτεί η επιβεβαίωση, μπορεί να υπάρξει διπλή αποστολή.

@@ -45,3 +45,39 @@ jobs:
             git -C "$folder" -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "Archive EMA parameters $(git rev-parse --short HEAD)"
             git -C "$folder" push origin HEAD:refs/heads/parameter-archives
           fi
+      - name: Send pending ZIPs to Telegram
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 parameter_backup/telegram_zip.py "$RUNNER_TEMP/distribution"
+      - name: Save verified Telegram receipts
+        if: always()
+        run: |
+          folder="$RUNNER_TEMP/distribution"
+          if [ -d "$folder/telegram-accepted" ]; then
+            cd "$folder"
+            git add telegram-accepted
+            if ! git diff --cached --quiet; then
+              git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Record Telegram ZIP acceptance'
+              git push origin HEAD:refs/heads/parameter-archives
+            fi
+          fi
+  windows:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check installation and repeat sync on Windows
+        shell: powershell
+        run: |
+          $env:USERPROFILE = Join-Path $env:RUNNER_TEMP 'Test profile'
+          cmd.exe /d /c "parameter_backup\Install-Windows.cmd install < nul"
+          if ($LASTEXITCODE -ne 0) { throw 'Installation failed' }
+          $root = Join-Path $env:USERPROFILE 'EMA-Backups'
+          & "$root\tools\Install-Windows.cmd" sync
+          if ($LASTEXITCODE -ne 0 -or !(Test-Path "$root\LATEST.txt")) { throw 'Sync failed' }
+          if (@(Select-String ' OK ' -Path "$root\sync.log").Count -ne 2) { throw 'Missing checks' }
